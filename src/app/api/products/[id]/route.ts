@@ -5,7 +5,7 @@ import { getScope } from "@/lib/scope";
 import { setStock } from "@/lib/stock";
 import { syncUsdPrices } from "@/lib/usdRate";
 import { installmentMarkupsForStorage } from "@/lib/installment";
-import { productImageOmit, resolveSubmittedImages } from "@/lib/productImageUrls";
+import { imagesChanged, productImageOmit, resolveSubmittedImages } from "@/lib/productImageUrls";
 
 export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/products/[id]">) {
   const scope = await getScope();
@@ -52,6 +52,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/products/[
         imageUrl: images[0] ?? null,
         // The first photo already lives in imageUrl; only keep the list when there are several.
         images: images.length > 1 ? images : Prisma.JsonNull,
+        imagesUpdatedAt: imagesChanged(images, product) ? new Date() : undefined,
         unit: body.unit || "dona",
         barcodePrice: body.barcodePrice ? Number(body.barcodePrice) : null,
         onSale: Boolean(body.onSale),

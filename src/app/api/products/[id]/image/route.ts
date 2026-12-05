@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 // Serves one product photo as a real image so the browser can cache it (the list pages only carry this URL).
-// Public on purpose: the storefront (/do-kon) shows the same photos. The `v` query is the product's updatedAt,
+// Public on purpose: the storefront (/do-kon) shows the same photos. The `v` query is the product's imagesUpdatedAt,
 // so a changed photo gets a new URL and the long cache is safe.
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/products/[id]/image">) {
   const { id } = await ctx.params;
