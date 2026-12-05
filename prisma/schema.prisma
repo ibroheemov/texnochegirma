@@ -226,6 +226,8 @@ model Product {
   lowStockAt         Int       @default(3)
   imageUrl           String?
   images             Json?
+  // When the photos last changed: the version in their cached URLs. Not updatedAt, which every sale and reprice moves.
+  imagesUpdatedAt    DateTime  @default(now())
   unit               String    @default("dona")
   barcodePrice       Int?
   onSale             Boolean   @default(false)
@@ -349,6 +351,7 @@ model Sale {
   settlements   ThirdPartySettlement[]
 
   @@index([storeId, createdAt])
+  @@index([customerId])
   @@index([branchId, createdAt])
 }
 
@@ -390,6 +393,9 @@ model SaleItem {
   qty       Int
   price     Int
   costPrice Int     @default(0)
+
+  @@index([saleId])
+  @@index([productId])
 }
 
 model CreditLedger {

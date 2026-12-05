@@ -48,6 +48,7 @@ async function main() {
           imageUrl: next[0] ?? null,
           // The first photo lives in imageUrl; the list is only kept for several photos.
           images: next.length > 1 ? next : undefined,
+          imagesUpdatedAt: new Date(),
         },
       });
       if (next.length <= 1) await prisma.$executeRaw`UPDATE "Product" SET images = NULL WHERE id = ${p.id}`;

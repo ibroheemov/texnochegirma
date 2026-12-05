@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { OrderStatus, PaymentMethod, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { branchWhere, getScope } from "@/lib/scope";
 import { startOfDay, endOfDay } from "@/lib/stats";
@@ -31,29 +32,34 @@ export async function GET(req: NextRequest) {
   const period = searchParams.get("period") ?? "all";
 
   const createdAt = periodRange(period);
+  // The branch's own orders (every branch's in the admin's "all branches" view).
+  const inPeriod = { storeId: session.storeId, ...branchWhere(scope), ...(createdAt ? { createdAt } : {}) };
+  const filters: Prisma.OnlineOrderWhereInput[] = [inPeriod];
+  // An unknown status or payment matches nothing.
+  if (status && status !== "all") {
+    filters.push({ status: { in: Object.values(OrderStatus).filter((value) => value === status) } });
+  }
+  if (payment && payment !== "all") {
+    filters.push({ paymentMethod: { in: Object.values(PaymentMethod).filter((value) => value === payment) } });
+  }
+  if (courierId && courierId !== "all") filters.push({ courierId });
 
-  const periodOrders = await prisma.onlineOrder.findMany({
-    // The branch's own orders (every branch's in the admin's "all branches" view).
-    where: { storeId: session.storeId, ...branchWhere(scope), ...(createdAt ? { createdAt } : {}) },
-    orderBy: { createdAt: "desc" },
-    include: { courier: true },
-  });
+  // The figures cover the whole period; the list only loads the orders that pass the filters.
+  const [counts, orders] = await Promise.all([
+    prisma.onlineOrder.groupBy({ by: ["status"], where: inPeriod, _count: { _all: true } }),
+    prisma.onlineOrder.findMany({ where: { AND: filters }, orderBy: { createdAt: "desc" }, include: { courier: true } }),
+  ]);
 
+  const countOf = (...statuses: OrderStatus[]) =>
+    counts.reduce((sum, row) => (statuses.includes(row.status) ? sum + row._count._all : sum), 0);
   const stats = {
-    total: periodOrders.length,
-    pending: periodOrders.filter((o) => o.status === "PENDING").length,
-    outForDelivery: periodOrders.filter((o) => o.status === "OUT_FOR_DELIVERY").length,
-    delivered: periodOrders.filter((o) => o.status === "DELIVERED").length,
-    failed: periodOrders.filter((o) => o.status === "FAILED" || o.status === "CANCELED").length,
-    awaitingDelivery: periodOrders.filter((o) => o.status === "PENDING" || o.status === "CONFIRMED").length,
+    total: countOf(...Object.values(OrderStatus)),
+    pending: countOf("PENDING"),
+    outForDelivery: countOf("OUT_FOR_DELIVERY"),
+    delivered: countOf("DELIVERED"),
+    failed: countOf("FAILED", "CANCELED"),
+    awaitingDelivery: countOf("PENDING", "CONFIRMED"),
   };
-
-  const orders = periodOrders.filter((o) => {
-    if (status && status !== "all" && o.status !== status) return false;
-    if (payment && payment !== "all" && o.paymentMethod !== payment) return false;
-    if (courierId && courierId !== "all" && o.courierId !== courierId) return false;
-    return true;
-  });
 
   return NextResponse.json({ orders, stats });
 }
