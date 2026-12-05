@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { Info, Truck } from "lucide-react";
 import type { ProductOption, SupplierOption } from "@/components/inventory/GoodsReceiptModal";
+import { currentPrices } from "@/components/inventory/currentPrices";
 import { RfField, RfModal, RfSegment, RfSelect } from "../RfModal";
+import { RfTillSource } from "../RfTillSource";
 
 type Currency = "som" | "usd";
 type PaymentMethod = "CASH" | "CARD" | "CREDIT";
@@ -68,6 +70,7 @@ function GoodsReceiptForm({
   const [usdRateInput, setUsdRateInput] = useState(initialRate);
   const [usdRateHint, setUsdRateHint] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -96,6 +99,7 @@ function GoodsReceiptForm({
     if (p) setProductName(p.name);
   }
 
+  const picked = products.find((p) => p.id === productId);
   const parsedUsdRate = Number(usdRateInput || 0);
   // In dollar mode "Narx ($)" is the price of ONE unit: total = qty x price.
   const qtyNum = Math.max(0, Number(qty) || 0);
@@ -127,6 +131,7 @@ function GoodsReceiptForm({
         costUsd: currency === "usd" ? totalUsd : undefined,
         usdRate: currency === "usd" ? parsedUsdRate : undefined,
         paymentMethod,
+        outsideTill,
       }),
     });
     setSaving(false);
@@ -181,6 +186,16 @@ function GoodsReceiptForm({
           ))}
         </RfSelect>
       </RfField>
+      {picked && (
+        <dl className="rfm-grid-2">
+          {currentPrices(picked).map((item) => (
+            <div key={item.label}>
+              <dt className="t-body-sm">{item.label}</dt>
+              <dd className="mono strong">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="rfm-grid-2">
         <RfField label="Mahsulot nomi" required>
           <span className="control">
@@ -265,6 +280,7 @@ function GoodsReceiptForm({
           <option value="CREDIT">Nasiya (qarzga)</option>
         </RfSelect>
       </RfField>
+      {paymentMethod !== "CREDIT" && <RfTillSource outsideTill={outsideTill} onChange={setOutsideTill} />}
 
       {productId && (
         <div className="alert alert-info rfm-alert">

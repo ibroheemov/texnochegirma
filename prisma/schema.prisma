@@ -565,6 +565,8 @@ model GoodsReceipt {
   paymentMethod PaymentMethod
   paidAmount    Int           @default(0)
   paidUsd       Float         @default(0)
+  // Paid with money that never was in the till: no cash book entry, so Naqd / Karta don't move.
+  outsideTill   Boolean       @default(false)
   createdAt     DateTime      @default(now())
 
   paymentAllocations SupplierPaymentReceipt[]
@@ -588,6 +590,8 @@ model SupplierPayment {
   amount     Int
   method     PaymentMethod @default(CASH)
   paidUsd    Float?
+  // Paid with money that never was in the till: no cash book entry, so Naqd / Karta don't move.
+  outsideTill Boolean      @default(false)
   note       String?
   createdAt  DateTime      @default(now())
 

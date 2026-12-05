@@ -6,6 +6,24 @@ import { withBranchStock } from "@/lib/stock";
 import { getUsdRate } from "@/lib/usdRate";
 import { parseSupplierInput } from "@/lib/supplierInput";
 
+// What purchases come to in dollars, on the same basis as the debt: dollar ones as bought, so'm ones converted at
+// `rate` (which makes the figure an estimate).
+function purchasesInUsd(
+  receipts: { currency: string; costUsd: number | null; totalCost: number }[],
+  rate: number | undefined
+) {
+  let usd = 0;
+  let estimated = false;
+  for (const r of receipts) {
+    if (r.currency === "usd") usd += r.costUsd ?? 0;
+    else if (r.totalCost > 0 && rate) {
+      usd += r.totalCost / rate;
+      estimated = true;
+    }
+  }
+  return { usd: Math.round(usd * 100) / 100, estimated };
+}
+
 export async function GET() {
   const scope = await getScope();
   if (!scope) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
@@ -65,8 +83,12 @@ export async function GET() {
       }
     }
     debtUsd = Math.round(debtUsd * 100) / 100;
-    const cash = s.receipts.filter((r) => r.paymentMethod === "CASH").reduce((sum, r) => sum + r.totalCost, 0);
-    const card = s.receipts.filter((r) => r.paymentMethod === "CARD").reduce((sum, r) => sum + r.totalCost, 0);
+    const cashReceipts = s.receipts.filter((r) => r.paymentMethod === "CASH");
+    const cardReceipts = s.receipts.filter((r) => r.paymentMethod === "CARD");
+    const cash = cashReceipts.reduce((sum, r) => sum + r.totalCost, 0);
+    const card = cardReceipts.reduce((sum, r) => sum + r.totalCost, 0);
+    const cashInUsd = purchasesInUsd(cashReceipts, rateInfo?.rate);
+    const cardInUsd = purchasesInUsd(cardReceipts, rateInfo?.rate);
     const supplierProductIds = new Set(s.receipts.map((r) => r.productId).filter((id): id is string => !!id));
     const stockValue = [...supplierProductIds].reduce((sum, id) => {
       const p = productMap.get(id);
@@ -83,6 +105,10 @@ export async function GET() {
       totalUsd,
       cash,
       card,
+      cashUsd: cashInUsd.usd,
+      cardUsd: cardInUsd.usd,
+      cashUsdEstimated: cashInUsd.estimated,
+      cardUsdEstimated: cardInUsd.estimated,
       debt,
       debtUsd,
       debtUsdEstimated,

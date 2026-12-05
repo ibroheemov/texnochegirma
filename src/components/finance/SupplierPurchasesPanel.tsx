@@ -12,6 +12,7 @@ type PaymentEntry = {
   id: string;
   amount: number;
   method: "CASH" | "CARD";
+  outsideTill: boolean;
   paidUsd: number | null;
   createdAt: string;
 };
@@ -26,6 +27,7 @@ type ProductEntry = {
   cash: number;
   card: number;
   credit: number;
+  outsideTill: number;
   debt: number;
   debtUsd: number;
 };
@@ -259,6 +261,7 @@ export function SupplierPurchasesPanel({
                                     <div key={p.id} className="flex items-center justify-between text-xs">
                                       <span className="text-muted">
                                         {formatDateTime(p.createdAt)} · {p.method === "CARD" ? "karta" : "naqd"}
+                                        {p.outsideTill && " · kassadan tashqari"}
                                       </span>
                                       <span className="font-semibold text-accent">
                                         {p.paidUsd ? formatUsdAmount(p.paidUsd) : formatSom(p.amount)}
@@ -292,6 +295,11 @@ export function SupplierPurchasesPanel({
                                       {item.card > 0 && (
                                         <Badge tone="info" className="whitespace-nowrap">
                                           Karta{mixed ? ` · ${formatSom(item.card)}` : ""}
+                                        </Badge>
+                                      )}
+                                      {item.outsideTill > 0 && (
+                                        <Badge className="whitespace-nowrap">
+                                          Kassadan tashqari{item.outsideTill < item.totalCost ? ` · ${formatSom(item.outsideTill)}` : ""}
                                         </Badge>
                                       )}
                                       {item.credit > 0 && (

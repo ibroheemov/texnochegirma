@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
+import { currentPrices, type PricedProduct } from "./currentPrices";
+import { TillSourceField } from "./TillSourceField";
 
 export type SupplierOption = { id: string; name: string };
-export type ProductOption = { id: string; name: string };
+export type ProductOption = { id: string; name: string } & PricedProduct;
 
 export function GoodsReceiptModal({
   open,
@@ -37,6 +39,7 @@ export function GoodsReceiptModal({
   const [usdRateInput, setUsdRateInput] = useState("");
   const [usdRateHint, setUsdRateHint] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "CREDIT">("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,6 +71,7 @@ export function GoodsReceiptModal({
         })
         .catch(() => {});
       setPaymentMethod("CASH");
+      setOutsideTill(false);
       setError("");
       const initial = initialProductId ? products.find((p) => p.id === initialProductId) : undefined;
       setProductId(initial?.id ?? "");
@@ -82,6 +86,7 @@ export function GoodsReceiptModal({
     if (p) setProductName(p.name);
   }
 
+  const picked = products.find((p) => p.id === productId);
   const parsedUsdRate = Number(usdRateInput || 0);
   // In dollar mode "Narx ($)" is the price of ONE unit: total = qty x price.
   const qtyNum = Math.max(0, Number(qty) || 0);
@@ -113,6 +118,7 @@ export function GoodsReceiptModal({
         costUsd: currency === "usd" ? totalUsd : undefined,
         usdRate: currency === "usd" ? parsedUsdRate : undefined,
         paymentMethod,
+        outsideTill,
       }),
     });
     setSaving(false);
@@ -148,6 +154,16 @@ export function GoodsReceiptModal({
             ))}
           </Select>
         </Field>
+        {picked && (
+          <dl className="grid grid-cols-2 gap-2">
+            {currentPrices(picked).map((item) => (
+              <div key={item.label} className="rounded-lg bg-surface-muted p-3">
+                <dt className="text-xs text-muted">{item.label}</dt>
+                <dd className="text-sm font-bold">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <Field label="Mahsulot nomi">
           <Input value={productName} onChange={(e) => setProductName(e.target.value)} />
         </Field>
@@ -217,6 +233,7 @@ export function GoodsReceiptModal({
             <option value="CREDIT">Nasiya (qarzga)</option>
           </Select>
         </Field>
+        {paymentMethod !== "CREDIT" && <TillSourceField outsideTill={outsideTill} onChange={setOutsideTill} />}
         {productId && (
           <p className="text-xs text-muted">Tasdiqlashda ombordagi zaxira avtomatik oshiriladi.</p>
         )}

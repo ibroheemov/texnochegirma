@@ -18,6 +18,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
   const body = await req.json();
   const method = body.method === "CARD" ? "CARD" : "CASH";
   const payCurrency = body.currency === "usd" ? "usd" : "som";
+  // Money that never was in the till pays the debt without a cash book entry.
+  const outsideTill = body.outsideTill === true;
   let amount = Math.max(0, Number(body.amount) || 0);
   if (amount <= 0) return NextResponse.json({ error: "Summani kiriting" }, { status: 400 });
 
@@ -62,17 +64,19 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
       }
 
       const note = `Ta'minotchiga to'lov: ${supplier.name} ($${amount.toFixed(2)})`;
-      await tx.ledgerEntry.create({
-        data: {
-          storeId: session.storeId,
-          branchId,
-          direction: "OUT",
-          amount: somTotal,
-          method,
-          category: SUPPLIER_PAYMENT_CATEGORY,
-          note,
-        },
-      });
+      if (!outsideTill) {
+        await tx.ledgerEntry.create({
+          data: {
+            storeId: session.storeId,
+            branchId,
+            direction: "OUT",
+            amount: somTotal,
+            method,
+            category: SUPPLIER_PAYMENT_CATEGORY,
+            note,
+          },
+        });
+      }
       await tx.supplierPayment.create({
         data: {
           storeId: session.storeId,
@@ -80,6 +84,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
           supplierId: id,
           amount: somTotal,
           method,
+          outsideTill,
           paidUsd: amount,
           note,
           receipts: { create: allocations },
@@ -116,17 +121,19 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
       remaining -= pay;
     }
 
-    await tx.ledgerEntry.create({
-      data: {
-        storeId: session.storeId,
-        branchId,
-        direction: "OUT",
-        amount,
-        method,
-        category: SUPPLIER_PAYMENT_CATEGORY,
-        note,
-      },
-    });
+    if (!outsideTill) {
+      await tx.ledgerEntry.create({
+        data: {
+          storeId: session.storeId,
+          branchId,
+          direction: "OUT",
+          amount,
+          method,
+          category: SUPPLIER_PAYMENT_CATEGORY,
+          note,
+        },
+      });
+    }
     await tx.supplierPayment.create({
       data: {
         storeId: session.storeId,
@@ -134,6 +141,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
         supplierId: id,
         amount,
         method,
+        outsideTill,
         note,
         receipts: { create: allocations },
       },

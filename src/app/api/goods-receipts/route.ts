@@ -36,6 +36,8 @@ export async function POST(req: NextRequest) {
   const qty = Math.max(1, Number(body.qty) || 0);
   const totalCost = Math.max(0, Number(body.totalCost) || 0);
   const paymentMethod = ["CASH", "CARD", "CREDIT"].includes(body.paymentMethod) ? body.paymentMethod : "CASH";
+  // A credit purchase moves no money yet; where it comes from is chosen when it is paid.
+  const outsideTill = paymentMethod !== "CREDIT" && body.outsideTill === true;
   const currency = body.currency === "usd" ? "usd" : "som";
   const costUsd = currency === "usd" && Number(body.costUsd) > 0 ? Number(body.costUsd) : null;
   const usdRate = currency === "usd" && Number(body.usdRate) > 0 ? Math.round(Number(body.usdRate)) : null;
@@ -67,6 +69,7 @@ export async function POST(req: NextRequest) {
         costUsd,
         usdRate,
         paymentMethod,
+        outsideTill,
         paidAmount: paymentMethod === "CREDIT" ? 0 : totalCost,
       },
     });
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest) {
       await changeStock(tx, { productId, branchId, delta: qty });
     }
 
-    if (paymentMethod !== "CREDIT") {
+    if (paymentMethod !== "CREDIT" && !outsideTill) {
       await tx.ledgerEntry.create({
         data: {
           storeId: session.storeId,
