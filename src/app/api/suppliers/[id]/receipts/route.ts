@@ -34,6 +34,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/suppliers/[i
     cash: number;
     card: number;
     credit: number;
+    outsideTill: number;
     debt: number;
     debtUsd: number;
   };
@@ -73,11 +74,13 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/suppliers/[i
       cash: 0,
       card: 0,
       credit: 0,
+      outsideTill: 0,
       debt: 0,
       debtUsd: 0,
     };
     product.qty += r.qty;
     product.totalCost += r.totalCost;
+    if (r.outsideTill) product.outsideTill += r.totalCost;
     if (r.currency === "usd") product.usdAmount += r.costUsd ?? 0;
     if (r.paymentMethod === "CASH") product.cash += r.totalCost;
     else if (r.paymentMethod === "CARD") product.card += r.totalCost;

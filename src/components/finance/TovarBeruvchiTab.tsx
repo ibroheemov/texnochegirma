@@ -25,6 +25,10 @@ type SupplierRow = {
   totalUsd: number;
   cash: number;
   card: number;
+  cashUsd: number;
+  cardUsd: number;
+  cashUsdEstimated: boolean;
+  cardUsdEstimated: boolean;
   debt: number;
   debtUsd: number;
   debtUsdEstimated: boolean;
@@ -79,6 +83,27 @@ export function TovarBeruvchiTab({
   const totalCash = suppliers.reduce((s, x) => s + x.cash, 0);
   const totalCard = suppliers.reduce((s, x) => s + x.card, 0);
   const totalDebt = suppliers.reduce((s, x) => s + x.debt, 0);
+  const breakdown = [
+    {
+      label: "Naqd",
+      som: totalCash,
+      usd: suppliers.reduce((s, x) => s + x.cashUsd, 0),
+      estimated: suppliers.some((x) => x.cashUsdEstimated),
+    },
+    {
+      label: "Karta",
+      som: totalCard,
+      usd: suppliers.reduce((s, x) => s + x.cardUsd, 0),
+      estimated: suppliers.some((x) => x.cardUsdEstimated),
+    },
+    {
+      label: "Qarz",
+      som: totalDebt,
+      usd: suppliers.reduce((s, x) => s + x.debtUsd, 0),
+      estimated: suppliers.some((x) => x.debtUsdEstimated),
+      danger: true,
+    },
+  ];
 
   function debtLabel(amount: number) {
     if (showDebtInUsdOnly && usdRate) return formatUsd(amount, usdRate);
@@ -106,18 +131,18 @@ export function TovarBeruvchiTab({
           )}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-3">
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Naqd</p>
-            <p className="text-sm font-bold">{formatSom(totalCash)}</p>
-          </div>
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Karta</p>
-            <p className="text-sm font-bold">{formatSom(totalCard)}</p>
-          </div>
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Qarz</p>
-            <p className="text-sm font-bold text-danger">{debtLabel(totalDebt)}</p>
-          </div>
+          {breakdown.map((item) => (
+            <div key={item.label} className="rounded-lg bg-surface-muted p-3 text-center">
+              <p className="text-xs text-muted">{item.label}</p>
+              <p className={cn("text-sm font-bold", item.danger && "text-danger")}>
+                {item.estimated && "≈ "}
+                {formatUsdAmount(item.usd)}
+              </p>
+              <p className={cn("text-xs font-semibold", item.danger ? "text-danger/80" : "text-muted")}>
+                {formatSom(item.som)}
+              </p>
+            </div>
+          ))}
         </div>
       </Card>
 

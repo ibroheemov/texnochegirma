@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FROM_TILL_LABEL, OUTSIDE_TILL_HINT, OUTSIDE_TILL_LABEL, TILL_SOURCE_LABEL } from "@/lib/tillSource";
 import {
   ChevronDown,
   ChevronLeft,
@@ -1464,6 +1465,7 @@ function PayForm({
   const [unit, setUnit] = useState<"som" | "usd">("som");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const idsKey = receiptIds?.join(",") ?? "";
@@ -1511,7 +1513,7 @@ function PayForm({
     if (!canSubmit) return;
     setSaving(true);
     setError("");
-    const body: Record<string, unknown> = { amount: value, method, currency: unit };
+    const body: Record<string, unknown> = { amount: value, method, currency: unit, outsideTill };
     if (receiptIds?.length) body.receiptIds = receiptIds;
     const res = await fetch(`/api/suppliers/${supplier.id}/pay`, {
       method: "POST",
@@ -1608,7 +1610,20 @@ function PayForm({
               Karta
             </button>
           </div>
-          <span className="help">To‘lov Moliya daftariga chiqim sifatida yoziladi.</span>
+          {!outsideTill && <span className="help">To‘lov Moliya daftariga chiqim sifatida yoziladi.</span>}
+        </div>
+
+        <div className="field">
+          <span className="label">{TILL_SOURCE_LABEL}</span>
+          <div className="seg yb-tabs" role="tablist" aria-label={TILL_SOURCE_LABEL}>
+            <button type="button" role="tab" aria-selected={!outsideTill} className={!outsideTill ? "is-active" : ""} onClick={() => setOutsideTill(false)}>
+              {FROM_TILL_LABEL}
+            </button>
+            <button type="button" role="tab" aria-selected={outsideTill} className={outsideTill ? "is-active" : ""} onClick={() => setOutsideTill(true)}>
+              {OUTSIDE_TILL_LABEL}
+            </button>
+          </div>
+          {outsideTill && <span className="help">{OUTSIDE_TILL_HINT}</span>}
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}

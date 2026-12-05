@@ -9,8 +9,10 @@ import { CameraCaptureModal } from "@/components/inventory/CameraCaptureModal";
 import { LegacyScope } from "../LegacyScope";
 import { GroupedInput } from "../GroupedInput";
 import { RfDrawer, RfField, RfModal, RfSegment, RfSelect } from "../RfModal";
+import { RfTillSource } from "../RfTillSource";
 import "./ombor-modals.css";
 import { imageFileToDataUrl } from "@/lib/resizeImage";
+import { NO_STOCK_SUPPLIER_WARNING, useProductSupplierLabel } from "@/components/inventory/productSupplier";
 
 // In-store EAN-13: the "20" prefix is reserved for store-internal codes, so it can't clash with a real
 // manufacturer barcode. 10 random digits, then the standard check digit.
@@ -109,6 +111,7 @@ function ProductForm({
   const [savingSupplier, setSavingSupplier] = useState(false);
   const [supplierError, setSupplierError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   // No longer edited here (discounts are set from the product list menu); kept so saving an edit leaves them as they were.
   const [barcodePrice] = useState(product?.barcodePrice != null ? String(product.barcodePrice) : "");
   const [onSale] = useState(product?.onSale ?? false);
@@ -117,6 +120,7 @@ function ProductForm({
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const supplierLabel = useProductSupplierLabel(product?.id);
 
   useEffect(() => {
     fetch("/api/suppliers")
@@ -253,6 +257,7 @@ function ProductForm({
         : {
             supplierId: supplierId || undefined,
             paymentMethod,
+            outsideTill,
             costUsd: currency === "USD" ? Number(costPrice || 0) : undefined,
           }),
     };
@@ -464,6 +469,14 @@ function ProductForm({
         </div>
       </RfField>
 
+      {isEdit && (
+        <RfField label="Tovar beruvchi">
+          <span className="control is-disabled">
+            <input value={supplierLabel ?? ""} readOnly disabled />
+          </span>
+        </RfField>
+      )}
+
       {!isEdit && (
         <>
           <RfField label="Tovar beruvchi" group>
@@ -487,6 +500,11 @@ function ProductForm({
               </button>
             </div>
           </RfField>
+          {supplierId && !(Number(stock) > 0) && (
+            <div className="alert alert-warning rfm-alert" role="status">
+              <p>{NO_STOCK_SUPPLIER_WARNING}</p>
+            </div>
+          )}
           {supplierId && (
             <RfField label="To‘lov usuli" group>
               <RfSegment
@@ -500,6 +518,9 @@ function ProductForm({
                 ]}
               />
             </RfField>
+          )}
+          {supplierId && paymentMethod !== "CREDIT" && (
+            <RfTillSource outsideTill={outsideTill} onChange={setOutsideTill} />
           )}
         </>
       )}

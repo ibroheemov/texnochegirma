@@ -18,6 +18,8 @@ import {
   parseInstallmentMarkups,
 } from "@/lib/installment";
 import { imageFileToDataUrl } from "@/lib/resizeImage";
+import { NO_STOCK_SUPPLIER_WARNING, useProductSupplierLabel } from "./productSupplier";
+import { TillSourceField } from "./TillSourceField";
 
 type Supplier = { id: string; name: string; phone: string | null };
 type UnitOption = "dona" | "litr" | "kg" | "metr";
@@ -36,6 +38,8 @@ export function ProductFormModal({
   product?: Product | null;
 }) {
   const isEdit = Boolean(product);
+  // Loaded only while the form is open, so reopening shows receipts added since.
+  const supplierLabel = useProductSupplierLabel(open ? product?.id : undefined);
 
   // Step 1 — barcode
   const [step, setStep] = useState<1 | 2>(isEdit ? 2 : 1);
@@ -66,6 +70,7 @@ export function ProductFormModal({
   const [newSupplierPhone, setNewSupplierPhone] = useState("");
   const [savingSupplier, setSavingSupplier] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "CREDIT">("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [barcodePrice, setBarcodePrice] = useState("");
   const [onSale, setOnSale] = useState(false);
   const [salePrice, setSalePrice] = useState("");
@@ -113,6 +118,7 @@ export function ProductFormModal({
       setNewSupplierName("");
       setNewSupplierPhone("");
       setPaymentMethod("CASH");
+      setOutsideTill(false);
       setBarcodePrice(product?.barcodePrice != null ? String(product.barcodePrice) : "");
       setOnSale(product?.onSale ?? false);
       setSalePrice(product?.salePrice != null ? String(product.salePrice) : "");
@@ -257,6 +263,7 @@ export function ProductFormModal({
         : {
             supplierId: supplierId || undefined,
             paymentMethod,
+            outsideTill,
             costUsd: currency === "USD" ? Number(costPrice || 0) : undefined,
           }),
     };
@@ -410,6 +417,12 @@ export function ProductFormModal({
           </div>
         </Field>
 
+        {isEdit && (
+          <Field label="Tovar beruvchi">
+            <Input value={supplierLabel ?? ""} readOnly disabled />
+          </Field>
+        )}
+
         {!isEdit && (
           <>
             <Field label="Tovar beruvchi">
@@ -427,6 +440,11 @@ export function ProductFormModal({
                 </Button>
               </div>
             </Field>
+            {supplierId && !(Number(stock) > 0) && (
+              <p role="status" className="rounded-lg bg-warning-soft p-3 text-xs font-medium text-warning">
+                {NO_STOCK_SUPPLIER_WARNING}
+              </p>
+            )}
             {supplierId && (
               <Field label="To'lov usuli">
                 <div className="grid grid-cols-3 gap-1.5">
@@ -453,6 +471,10 @@ export function ProductFormModal({
               </Field>
             )}
           </>
+        )}
+
+        {!isEdit && supplierId && paymentMethod !== "CREDIT" && (
+          <TillSourceField outsideTill={outsideTill} onChange={setOutsideTill} />
         )}
 
         <Field label="Narx valyutasi (tan narxi uchun)">

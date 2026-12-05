@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
   }
   const costPrice = Number(body.costPrice ?? 0);
   const paymentMethod = ["CASH", "CARD", "CREDIT"].includes(body.paymentMethod) ? body.paymentMethod : "CASH";
+  const outsideTill = paymentMethod !== "CREDIT" && body.outsideTill === true;
   const currency = body.currency === "usd" ? "usd" : "som";
   const costUsdPerUnit = currency === "usd" && Number(body.costUsd) > 0 ? Number(body.costUsd) : null;
   const usdRate = currency === "usd" && Number(body.usdRate) > 0 ? Math.round(Number(body.usdRate)) : null;
@@ -140,11 +141,12 @@ export async function POST(req: NextRequest) {
           costUsd: costUsdPerUnit ? costUsdPerUnit * intakeQty : null,
           usdRate,
           paymentMethod,
+          outsideTill,
           paidAmount: paymentMethod === "CREDIT" ? 0 : totalCost,
         },
       });
 
-      if (paymentMethod !== "CREDIT" && totalCost > 0) {
+      if (paymentMethod !== "CREDIT" && !outsideTill && totalCost > 0) {
         await tx.ledgerEntry.create({
           data: {
             storeId: session.storeId,

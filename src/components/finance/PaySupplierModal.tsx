@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { formatSom } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { TillSourceField } from "@/components/inventory/TillSourceField";
 
 function formatUsdAmount(amount: number) {
   return `$${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -40,12 +41,14 @@ export function PaySupplierModal({
   const [somUsdAmount, setSomUsdAmount] = useState("");
   const [somUsdRate, setSomUsdRate] = useState("");
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!target) return;
     setMethod("CASH");
+    setOutsideTill(false);
     setError("");
     setDebt(null);
     setAmount(String(target.debt));
@@ -110,6 +113,7 @@ export function PaySupplierModal({
             paidUsdRate: somUsdRateNum,
           }
         : { amount: Number(amount), method, currency: unit };
+    body.outsideTill = outsideTill;
     if (target!.receiptIds?.length) body.receiptIds = target!.receiptIds;
     const res = await fetch(`/api/suppliers/${target!.id}/pay`, {
       method: "POST",
@@ -239,6 +243,7 @@ export function PaySupplierModal({
             <option value="CARD">Karta</option>
           </Select>
         </Field>
+        <TillSourceField outsideTill={outsideTill} onChange={setOutsideTill} />
         {error && <p className="text-sm text-danger">{error}</p>}
         <Button onClick={submit} disabled={saving || !canSubmit} className="mt-2">
           {saving && <Loader2 size={16} className="animate-spin" />}
