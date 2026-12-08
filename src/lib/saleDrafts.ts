@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import type { PriceAdjustment, ProductWithCategory } from "@/components/pos/PosView";
+import type { PriceAdjustment, ProductWithCategory } from "@/components/pos/usePosSale";
 
 // Kassa "Qoralamalar / Kechiktirilganlar": autosaved drafts and postponed sales (SaleDraft in schema.prisma).
 

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
-import { SALE_CANCEL_CATEGORY, SUPPLIER_PAYMENT_CATEGORY } from "./stats";
+import { BALANCE_CORRECTION_CATEGORY, SALE_CANCEL_CATEGORY, SUPPLIER_PAYMENT_CATEGORY } from "./stats";
+import { mixedSaleParts } from "./tillBalance";
 
 // Filiallar hisoboti: each branch's figures side by side, plus the store total. Every record belongs to exactly one
 // branch, so the total is the sum of the rows and nothing is counted twice. Stock transfers move goods between
@@ -53,7 +54,13 @@ export async function getBranchReport(storeId: string, start: Date, end: Date): 
         createdAt: period,
         OR: [
           { category: null },
-          { AND: [{ category: { not: SUPPLIER_PAYMENT_CATEGORY } }, { category: { not: SALE_CANCEL_CATEGORY } }] },
+          {
+            AND: [
+              { category: { not: SUPPLIER_PAYMENT_CATEGORY } },
+              { category: { not: SALE_CANCEL_CATEGORY } },
+              { category: { not: BALANCE_CORRECTION_CATEGORY } },
+            ],
+          },
         ],
       },
       _sum: { amount: true },
@@ -96,6 +103,10 @@ export async function getBranchReport(storeId: string, start: Date, end: Date): 
   }
   for (const h of handovers) {
     cashBy.set(h.branchId, (cashBy.get(h.branchId) ?? 0) - (h._sum.cashAmount ?? 0) + (h._sum.difference ?? 0));
+  }
+  for (const branch of branches) {
+    const mixed = await mixedSaleParts(prisma, { storeId, branchId: branch.id });
+    cashBy.set(branch.id, (cashBy.get(branch.id) ?? 0) + mixed.cash + mixed.card);
   }
   const stockBy = new Map(stock.map((s) => [s.branchId, { cost: Number(s.cost ?? 0), value: Number(s.value ?? 0) }]));
   const debtBy = new Map(receipts.map((r) => [r.branchId, (r._sum.totalCost ?? 0) - (r._sum.paidAmount ?? 0)]));

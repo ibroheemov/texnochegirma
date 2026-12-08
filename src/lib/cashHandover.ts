@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { mixedSaleParts } from "./tillBalance";
 
 // Records that change a branch's cash outside sales and expenses. Two kinds:
 // - REMOVAL: cash is taken out; the balance drops by `cashAmount` once an admin approves.
@@ -29,8 +30,10 @@ export async function branchCash(db: Prisma.TransactionClient, storeId: string, 
     where: { ...where, status: "APPROVED" },
     _sum: { cashAmount: true, difference: true },
   });
+  const mixed = await mixedSaleParts(db, where);
   return (
-    (cashIn._sum.amount ?? 0) -
+    (cashIn._sum.amount ?? 0) +
+    mixed.cash -
     (cashOut._sum.amount ?? 0) -
     (handed._sum.cashAmount ?? 0) +
     (handed._sum.difference ?? 0)
@@ -124,6 +127,13 @@ export async function decideCashHandover(
       (await expectedDrawer(tx, handover.storeId, handover.branchId)) < 0
     ) {
       return fail(409, "Kassada buncha naqd pul qolmagan. Topshirishni rad eting.");
+    }
+    if (
+      status === "APPROVED" &&
+      handover.difference < 0 &&
+      (await branchCash(tx, handover.storeId, handover.branchId)) + handover.difference < 0
+    ) {
+      return fail(409, "Kassada buncha naqd pul qolmagan. Yozuvni rad eting.");
     }
     const updated = await tx.cashHandover.update({
       where: { id: handover.id },

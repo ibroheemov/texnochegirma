@@ -24,6 +24,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#16a34a",
+  // Draw under the notch / home indicator; the mobile shell pads itself with env(safe-area-inset-*).
+  viewportFit: "cover",
+  // Android Chrome: the on-screen keyboard shrinks the layout, so sticky footers and sheets stay above it.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

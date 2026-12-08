@@ -130,7 +130,7 @@ export function XaqdorlarTab({ customers, products }: { customers: CustomerOptio
         topshiriladi.
       </p>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Yig'ilgan summa" value={formatSom(totalCollected)} icon={Wallet} />
         <StatCard label="Kutilayotgan summa" value={formatSom(totalPending)} icon={Clock} />
         <StatCard label="Faol buyurtmalar" value={String(active.length)} icon={PackagePlus} />
@@ -138,7 +138,7 @@ export function XaqdorlarTab({ customers, products }: { customers: CustomerOptio
       </div>
 
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" className="max-md:h-11 max-md:w-full max-md:text-[15px]" onClick={() => setCreateOpen(true)}>
           <Plus size={16} /> Yangi buyurtma
         </Button>
       </div>
@@ -236,7 +236,76 @@ function OrderGroup({
           const remaining = Math.max(0, o.totalCost - o.paidAmount);
           const pct = o.totalCost > 0 ? Math.min(100, Math.round((o.paidAmount / o.totalCost) * 100)) : 0;
           return (
-            <div key={o.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div key={o.id} className="py-3">
+              {/* Phones: who and what, payment progress, then full-width actions. */}
+              <div className="flex flex-col gap-2.5 md:hidden">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
+                    {o.customer.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold">{o.customer.name}</p>
+                    <p className="truncate text-xs text-muted">
+                      {o.productName} {o.qty > 1 && `× ${o.qty}`}
+                    </p>
+                    {o.customer.phone && (
+                      <a href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`} className="-my-2 flex min-h-9 w-fit items-center gap-1 text-xs text-accent">
+                        <Phone size={11} /> {o.customer.phone}
+                      </a>
+                    )}
+                  </div>
+                  {o.status === "ACTIVE" && <Badge tone="warning">{pct}%</Badge>}
+                  {o.status === "COMPLETED" && <Badge tone="accent">To&apos;landi</Badge>}
+                  {o.status === "DELIVERED" && <Badge tone="accent">Berildi</Badge>}
+                  {o.status === "CANCELED" && <Badge tone="danger">Bekor</Badge>}
+                </div>
+                <div className="rounded-xl bg-surface-muted px-3 py-2.5">
+                  <div className="flex items-end justify-between gap-3">
+                    <p className="text-[15px] font-bold tabular-nums">
+                      {formatSom(o.paidAmount)}{" "}
+                      <span className="text-xs font-normal text-muted">/ {formatSom(o.totalCost)}</span>
+                    </p>
+                    {o.status === "ACTIVE" ? (
+                      <span className="shrink-0 text-xs font-medium text-warning">{formatSom(remaining)} qoldi</span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted">{formatDate(o.createdAt)}</span>
+                    )}
+                  </div>
+                  {o.status === "ACTIVE" && (
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border">
+                      <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="secondary" className="h-11 flex-1" onClick={() => onHistory(o.id)}>
+                    <History size={16} /> Tarix
+                  </Button>
+                  {!readOnly && o.status === "ACTIVE" && (
+                    <Button className="h-11 flex-[1.4]" onClick={() => onPay(o)}>
+                      To&apos;lov qo&apos;shish
+                    </Button>
+                  )}
+                  {!readOnly && o.status === "COMPLETED" && (
+                    <Button className="h-11 flex-[1.4]" onClick={() => onDeliver(o)} disabled={busyId === o.id}>
+                      {busyId === o.id && <Loader2 size={14} className="animate-spin" />}
+                      Berildi
+                    </Button>
+                  )}
+                  {!readOnly && (o.status === "ACTIVE" || o.status === "COMPLETED") && (
+                    <Button
+                      variant="secondary"
+                      className="h-11 w-11 shrink-0 px-0 text-danger"
+                      onClick={() => onCancel(o)}
+                      disabled={busyId === o.id}
+                      aria-label="Bekor qilish"
+                    >
+                      <Ban size={16} />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            <div className="hidden md:flex md:flex-row md:items-center md:justify-between md:gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
                   {o.customer.name.slice(0, 1).toUpperCase()}
@@ -306,6 +375,7 @@ function OrderGroup({
                   </button>
                 )}
               </div>
+            </div>
             </div>
           );
         })}
@@ -411,7 +481,7 @@ function HistoryModal({ order, onClose }: { order: Order | null; onClose: () => 
         {order.payments.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">Hali to&apos;lov qilinmagan</p>
         ) : (
-          <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
+          <div className="flex flex-col gap-1.5 md:max-h-80 md:overflow-y-auto">
             {order.payments.map((p) => (
               <div key={p.id} className="rounded-md bg-surface-muted px-2.5 py-2">
                 <div className="flex items-center justify-between gap-2">

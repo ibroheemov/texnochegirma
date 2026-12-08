@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Product } from "@prisma/client";
 import { Wallet, ArrowDownLeft, ArrowUpRight, Landmark, FileBarChart, Truck, Users, Clock, PackagePlus } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { SectionTabs } from "@/components/ui/SectionTabs";
 import { FinanceView } from "./FinanceView";
 import { KirimTab } from "./KirimTab";
 import { ChiqimTab } from "./ChiqimTab";
@@ -54,21 +54,7 @@ export function MoliyaTabs({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors",
-              tab === t.key && "bg-accent-soft text-accent"
-            )}
-          >
-            <t.icon size={15} />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs tabs={TABS} value={tab} onChange={setTab} label="Moliya bo'limlari" />
 
       {tab === "kassa" && <FinanceView />}
       {tab === "kirim" && <KirimTab />}

@@ -131,7 +131,7 @@ export function DeliveryReminders({ soundFallback = true }: { soundFallback?: bo
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-[calc(var(--bottom-nav-h)+var(--safe-bottom)+0.75rem)] right-4 z-50 md:bottom-4 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
       {visible.slice(0, 3).map(({ order, info }) => {
         const overdue = info.stage === 3;
         return (

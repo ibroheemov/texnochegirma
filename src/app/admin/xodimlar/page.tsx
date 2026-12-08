@@ -4,12 +4,10 @@ import { startOfDay } from "@/lib/stats";
 import { autoCloseOpenShifts, findUnclosedShifts } from "@/lib/attendance";
 import { XodimlarTabs } from "@/components/employees/XodimlarTabs";
 import type { EmployeeRow } from "@/components/employees/EmployeeTable";
-import { retireForBranches } from "@/lib/oldDesign";
 
 export default async function XodimlarPage() {
   const session = await getSession();
   if (!session) return null;
-  await retireForBranches(session.storeId, "/admin/yangi-dizayn/xodimlar");
 
   await autoCloseOpenShifts(session.storeId);
   const unclosed = await findUnclosedShifts(session.storeId);

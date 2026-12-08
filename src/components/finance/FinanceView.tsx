@@ -12,6 +12,8 @@ import {
   Banknote,
   Pencil,
 } from "lucide-react";
+import { ActionSheet } from "@/components/ui/ActionSheet";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +22,9 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { formatSom, formatDateTime } from "@/lib/format";
 import { resolveMethodLabel } from "@/lib/receipt";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
+import { BalanceCorrectionModal } from "./BalanceCorrectionModal";
+import type { CorrectionMethod } from "./useBalanceCorrection";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -31,9 +36,12 @@ type Entry = {
   category: string | null;
   note: string | null;
   createdAt: string;
+  /** A sale paid by nasiya (or a deferred method): listed, but no money moved. */
+  noCash?: boolean;
   sale: {
     id: string;
     canceled: boolean;
+    creditAmount?: number;
     customer: { name: string } | null;
     customAmounts: Record<string, number> | null;
   } | null;
@@ -58,9 +66,14 @@ export function FinanceView() {
   const [balances, setBalances] = useState<Balances | null>(null);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [canCorrect, setCanCorrect] = useState(false);
+  const [correcting, setCorrecting] = useState<CorrectionMethod | null>(null);
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState("");
+  /** Phones: the row whose actions sheet is open. */
+  const [menuEntry, setMenuEntry] = useState<Entry | null>(null);
+  const isPhone = useIsPhone();
 
   async function load() {
     setLoading(true);
@@ -68,6 +81,7 @@ export function FinanceView() {
     const data = await res.json();
     setEntries(data.entries ?? []);
     setBalances(data.balances ?? null);
+    setCanCorrect(!!data.canCorrect);
     setLoading(false);
   }
 
@@ -91,16 +105,30 @@ export function FinanceView() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
         <StatCard label="Kassa qoldiq" value={formatSom(balances?.kassa ?? 0)} icon={Banknote} />
-        <StatCard label="Naqd summa" value={formatSom(balances?.cash ?? 0)} icon={Wallet} />
-        <StatCard label="Kartadagi summa" value={formatSom(balances?.card ?? 0)} icon={CreditCard} />
+        <StatCard
+          label="Naqd summa"
+          value={formatSom(balances?.cash ?? 0)}
+          icon={Wallet}
+          onEdit={canCorrect && balances ? () => setCorrecting("CASH") : undefined}
+        />
+        <StatCard
+          label="Kartadagi summa"
+          value={formatSom(balances?.card ?? 0)}
+          icon={CreditCard}
+          onEdit={canCorrect && balances ? () => setCorrecting("CARD") : undefined}
+        />
       </div>
 
-      <Card className="p-4">
+      {correcting && balances && (
+        <BalanceCorrectionModal balances={balances} method={correcting} onClose={() => setCorrecting(null)} onSaved={load} />
+      )}
+
+      <Card className="p-4 max-md:px-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className={CHIP_ROW}>
             {(
               [
                 ["today", "Bugun"],
@@ -113,15 +141,15 @@ export function FinanceView() {
                 key={key}
                 onClick={() => setPeriod(key)}
                 className={cn(
-                  "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                  period === key && "border-accent bg-accent-soft text-accent"
+                  CHIP,
+                  period === key && CHIP_ACTIVE
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Button size="sm" className="max-md:h-11 max-md:text-[15px]" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> Kirim/Chiqim
           </Button>
         </div>
@@ -138,7 +166,17 @@ export function FinanceView() {
               {entries.map((e) => (
                 <div
                   key={e.id}
-                  className={cn("flex items-center gap-3 py-2.5", e.sale?.canceled && "opacity-50")}
+                  // Phones: the whole row opens its actions (cancel a sale, edit a manual entry).
+                  role={isPhone && (!e.sale || (e.direction === "IN" && !e.sale.canceled)) ? "button" : undefined}
+                  tabIndex={isPhone && (!e.sale || (e.direction === "IN" && !e.sale.canceled)) ? 0 : undefined}
+                  onClick={
+                    isPhone && (!e.sale || (e.direction === "IN" && !e.sale.canceled)) ? () => setMenuEntry(e) : undefined
+                  }
+                  className={cn(
+                    "flex items-center gap-3 py-2.5",
+                    isPhone && (!e.sale || (e.direction === "IN" && !e.sale.canceled)) && "tap cursor-pointer py-3",
+                    e.sale?.canceled && "opacity-50"
+                  )}
                 >
                   <span
                     className={cn(
@@ -164,28 +202,31 @@ export function FinanceView() {
                         : e.method === "CARD"
                           ? "karta"
                           : resolveMethodLabel(e.method, e.sale?.customAmounts).toLowerCase()}
+                      {e.noCash && " · pul tushmagan"}
+                      {!e.noCash && !!e.sale?.creditAmount && ` · nasiya ${formatSom(e.sale.creditAmount)}`}
+                      {e.sale?.canceled && <span className="text-danger md:hidden"> · bekor qilingan</span>}
                     </p>
                   </div>
                   <span
                     className={cn(
-                      "text-sm font-semibold",
-                      e.direction === "IN" ? "text-accent" : "text-danger"
+                      "whitespace-nowrap text-sm font-semibold",
+                      e.noCash ? "text-muted" : e.direction === "IN" ? "text-accent" : "text-danger"
                     )}
                   >
-                    {e.direction === "IN" ? "+" : "-"}
+                    {!e.noCash && (e.direction === "IN" ? "+" : "-")}
                     {formatSom(e.amount)}
                   </span>
                   {e.sale &&
                     e.direction === "IN" &&
                     (e.sale.canceled ? (
-                      <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-danger-soft px-2 py-1 text-xs text-danger">
+                      <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-danger-soft px-2 py-1 text-xs text-danger max-md:hidden">
                         <Ban size={11} /> Bekor qilingan
                       </span>
                     ) : (
                       <button
                         onClick={() => cancelSale(e.sale!.id)}
                         disabled={cancelingId === e.sale.id}
-                        className="flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-danger disabled:opacity-50"
+                        className="flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-danger disabled:opacity-50 max-md:hidden"
                         title="Savdoni bekor qilish"
                       >
                         {cancelingId === e.sale.id ? (
@@ -199,11 +240,14 @@ export function FinanceView() {
                   {!e.sale && (
                     <button
                       onClick={() => setEditingEntry(e)}
-                      className="flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-accent"
+                      className="flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-accent max-md:hidden"
                       title="Tahrirlash"
                     >
                       <Pencil size={12} />
                     </button>
+                  )}
+                  {e.sale && cancelingId === e.sale.id && (
+                    <Loader2 size={16} className="shrink-0 animate-spin text-muted md:hidden" />
                   )}
                 </div>
               ))}
@@ -212,6 +256,20 @@ export function FinanceView() {
           {cancelError && <p className="mt-2 text-sm text-danger">{cancelError}</p>}
         </div>
       </Card>
+
+      <ActionSheet
+        open={!!menuEntry}
+        onClose={() => setMenuEntry(null)}
+        title={menuEntry?.sale ? "Sotuv" : menuEntry?.direction === "OUT" ? "Chiqim" : "Kirim"}
+        description={menuEntry ? `${formatSom(menuEntry.amount)} · ${formatDateTime(menuEntry.createdAt)}` : undefined}
+        actions={
+          menuEntry
+            ? menuEntry.sale
+              ? [{ label: "Savdoni bekor qilish", icon: Ban, danger: true, onClick: () => cancelSale(menuEntry.sale!.id) }]
+              : [{ label: "Tahrirlash", icon: Pencil, onClick: () => setEditingEntry(menuEntry) }]
+            : []
+        }
+      />
 
       <LedgerFormModal open={modalOpen} onClose={() => setModalOpen(false)} onSaved={load} />
       <LedgerFormModal

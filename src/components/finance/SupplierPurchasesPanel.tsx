@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { formatSom, formatDate, formatDateTime, daysBetween } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 import { PaySupplierModal, type PayTarget } from "./PaySupplierModal";
 
 type PaymentEntry = {
   id: string;
   amount: number;
   method: "CASH" | "CARD";
+  outsideTill: boolean;
   paidUsd: number | null;
   createdAt: string;
 };
@@ -26,6 +28,7 @@ type ProductEntry = {
   cash: number;
   card: number;
   credit: number;
+  outsideTill: number;
   debt: number;
   debtUsd: number;
 };
@@ -124,14 +127,14 @@ export function SupplierPurchasesPanel({
 
   return (
     <div className="flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
-      <div className="flex flex-wrap gap-2">
+      <div className={CHIP_ROW}>
         {PERIOD_OPTIONS.map(([key, label]) => (
           <button
             key={key}
             onClick={() => setPeriod(key)}
             className={cn(
-              "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-              period === key && "border-accent bg-accent-soft text-accent"
+              CHIP,
+              period === key && CHIP_ACTIVE
             )}
           >
             {label}
@@ -167,14 +170,126 @@ export function SupplierPurchasesPanel({
             </div>
           </div>
 
-          <div className="flex max-h-80 flex-col overflow-auto">
+          <div className="flex flex-col md:max-h-80 md:overflow-auto">
             {!groups || groups.length === 0 ? (
               <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted">
                 <Package size={20} className="text-muted" />
                 Bu davrda tovar kirimi yo&apos;q
               </p>
             ) : (
-              <table className="w-full text-sm">
+              <>
+              {/* Phones: one card per delivery date with its products listed inside. */}
+              <div className="flex flex-col gap-3 md:hidden">
+                {groups.map((group, gIdx) => {
+                  const date = new Date(group.date);
+                  const historyKey = group.receiptIds.join(",") || `g-${gIdx}`;
+                  const historyOpen = openHistory === historyKey;
+                  const history = historyCache[historyKey];
+                  const hasDebt = group.debt > 0 || group.debtUsd > 0;
+                  return (
+                    <div key={gIdx} className="overflow-hidden rounded-xl border border-border">
+                      <div className="flex items-start justify-between gap-3 bg-surface-muted px-3 py-2.5">
+                        <div>
+                          <p className="text-sm font-bold">{formatDate(date)}</p>
+                          <p className="text-xs text-muted">{daysAgoLabel(date)}</p>
+                        </div>
+                        <div className="text-right text-xs">
+                          {hasDebt ? (
+                            <span className="font-semibold text-danger">
+                              Qarz: {group.debtUsd > 0 ? formatUsdAmount(group.debtUsd) : formatSom(group.debt)}
+                              {group.debtUsd > 0 && <span className="block font-normal text-muted">{formatSom(group.debt)}</span>}
+                            </span>
+                          ) : (
+                            <span className="text-muted">To&apos;liq to&apos;langan</span>
+                          )}
+                        </div>
+                      </div>
+                      <ul className="divide-y divide-border/60">
+                        {group.products.map((item, idx) => (
+                          <li key={idx} className="px-3 py-2.5">
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 text-sm font-medium">{item.productName}</p>
+                              <p className="shrink-0 text-right text-sm font-semibold">
+                                {formatSom(item.totalCost)}
+                                {item.usdAmount > 0 && (
+                                  <span className="block text-xs font-normal text-muted">{formatUsdAmount(item.usdAmount)}</span>
+                                )}
+                              </p>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                              <span>{item.qty} dona</span>
+                              {item.cash > 0 && <Badge tone="accent">Naqd · {formatSom(item.cash)}</Badge>}
+                              {item.card > 0 && <Badge tone="info">Karta · {formatSom(item.card)}</Badge>}
+                              {item.outsideTill > 0 && <Badge>Kassadan tashqari · {formatSom(item.outsideTill)}</Badge>}
+                              {item.credit > 0 && <Badge tone="danger">Nasiya · {formatSom(item.credit)}</Badge>}
+                              {(item.debt > 0 || item.debtUsd > 0) && (
+                                <span className="font-semibold text-danger">
+                                  qarz {item.debtUsd > 0 ? formatUsdAmount(item.debtUsd) : formatSom(item.debt)}
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      {historyOpen && (
+                        <div className="border-t border-border bg-surface-muted/40 px-3 py-2.5">
+                          {historyLoading === historyKey ? (
+                            <p className="flex items-center gap-2 text-xs text-muted">
+                              <Loader2 size={12} className="animate-spin" /> Yuklanmoqda...
+                            </p>
+                          ) : !history || history.length === 0 ? (
+                            <p className="text-xs text-muted">To&apos;lov tarixi yo&apos;q</p>
+                          ) : (
+                            <ul className="flex flex-col gap-1.5">
+                              {history.map((pay) => (
+                                <li key={pay.id} className="flex items-center justify-between gap-3 text-xs">
+                                  <span className="text-muted">
+                                    {formatDateTime(pay.createdAt)} · {pay.method === "CARD" ? "karta" : "naqd"}
+                                    {pay.outsideTill && " · kassadan tashqari"}
+                                  </span>
+                                  <span className="shrink-0 font-semibold text-accent">
+                                    {pay.paidUsd ? formatUsdAmount(pay.paidUsd) : formatSom(pay.amount)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                      {(group.receiptIds.length > 0 || hasDebt) && (
+                        <div className="flex gap-2 border-t border-border p-2.5">
+                          {group.receiptIds.length > 0 && (
+                            <Button
+                              variant="secondary"
+                              className={cn("h-10 flex-1", historyOpen && "border-accent text-accent")}
+                              onClick={() => toggleHistory(historyKey, group.receiptIds)}
+                            >
+                              <History size={15} /> To&apos;lov tarixi
+                            </Button>
+                          )}
+                          {hasDebt && (
+                            <Button
+                              className="h-10 flex-1"
+                              onClick={() =>
+                                setPayTarget({
+                                  id: supplierId,
+                                  name: supplierName,
+                                  debt: group.debt,
+                                  receiptIds: group.receiptIds,
+                                  title: `${formatDate(date)} — qarz to'lash`,
+                                })
+                              }
+                            >
+                              To&apos;lash
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <table className="hidden w-full text-sm md:table">
                 <thead>
                   <tr className="text-left text-xs text-muted">
                     <th className="whitespace-nowrap pb-2 pr-2 font-medium">Mahsulot</th>
@@ -259,6 +374,7 @@ export function SupplierPurchasesPanel({
                                     <div key={p.id} className="flex items-center justify-between text-xs">
                                       <span className="text-muted">
                                         {formatDateTime(p.createdAt)} · {p.method === "CARD" ? "karta" : "naqd"}
+                                        {p.outsideTill && " · kassadan tashqari"}
                                       </span>
                                       <span className="font-semibold text-accent">
                                         {p.paidUsd ? formatUsdAmount(p.paidUsd) : formatSom(p.amount)}
@@ -292,6 +408,11 @@ export function SupplierPurchasesPanel({
                                       {item.card > 0 && (
                                         <Badge tone="info" className="whitespace-nowrap">
                                           Karta{mixed ? ` · ${formatSom(item.card)}` : ""}
+                                        </Badge>
+                                      )}
+                                      {item.outsideTill > 0 && (
+                                        <Badge className="whitespace-nowrap">
+                                          Kassadan tashqari{item.outsideTill < item.totalCost ? ` · ${formatSom(item.outsideTill)}` : ""}
                                         </Badge>
                                       )}
                                       {item.credit > 0 && (
@@ -332,6 +453,7 @@ export function SupplierPurchasesPanel({
                   })}
                 </tbody>
               </table>
+              </>
             )}
           </div>
         </>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, TrendingUp, TrendingDown, Package, Eye, ArrowDownLeft, ArrowUpRight, Ban } from "lucide-react";
+import { Loader2, TrendingUp, TrendingDown, Package, Eye, ArrowDownLeft, ArrowUpRight, Ban, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { formatSom, formatDateTime } from "@/lib/format";
 import { resolveMethodLabel } from "@/lib/receipt";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 import { SellerSoldItemsModal } from "./SellerSoldItemsModal";
 
 type Period = "today" | "week" | "month" | "all";
@@ -95,6 +96,7 @@ function LedgerTransactionsSection({ period }: { period: Period }) {
                     : entry.method === "CARD"
                       ? "karta"
                       : resolveMethodLabel(entry.method, entry.sale?.customAmounts).toLowerCase()}
+                  {entry.sale?.canceled && <span className="text-danger md:hidden"> · bekor qilingan</span>}
                 </p>
               </div>
               <span
@@ -107,7 +109,7 @@ function LedgerTransactionsSection({ period }: { period: Period }) {
                 {formatSom(entry.amount)}
               </span>
               {entry.sale?.canceled && (
-                <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-danger-soft px-2 py-1 text-xs text-danger">
+                <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-danger-soft px-2 py-1 text-xs text-danger max-md:hidden">
                   <Ban size={11} /> Bekor qilingan
                 </span>
               )}
@@ -151,7 +153,7 @@ function ExpensesListSection({ period }: { period: Period }) {
                   {formatDateTime(e.createdAt)}
                 </p>
               </div>
-              <span className="text-sm font-semibold text-danger">-{formatSom(e.amount)}</span>
+              <span className="whitespace-nowrap pl-3 text-sm font-semibold text-danger">-{formatSom(e.amount)}</span>
             </div>
           ))}
         </div>
@@ -184,7 +186,30 @@ function SellerSalesSection({ period }: { period: Period }) {
             <Loader2 className="animate-spin text-accent" size={24} />
           </div>
         ) : (
-          <table className="w-full min-w-[520px] border-collapse text-sm">
+          <>
+          {/* Phones: one tappable row per seller instead of the table. */}
+          <ul className="flex flex-col divide-y divide-border/60 md:hidden">
+            {rows.map((r) => (
+              <li key={r.id ?? "unassigned"}>
+                <button
+                  type="button"
+                  onClick={() => setDetailFor(r)}
+                  className="tap flex w-full items-center gap-3 py-3 text-left"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium">{r.name}</span>
+                    <span className="block text-xs text-muted">
+                      {r.receipts} chek · {r.itemsQty} dona
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap text-sm font-semibold">{formatSom(r.revenue)}</span>
+                  <ChevronRight size={18} className="shrink-0 text-muted" />
+                </button>
+              </li>
+            ))}
+            {rows.length === 0 && <li className="py-8 text-center text-sm text-muted">Ma&apos;lumot yo&apos;q</li>}
+          </ul>
+          <table className="hidden w-full min-w-[520px] border-collapse text-sm md:table">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase text-muted">
                 <th className="py-2 pr-3 font-medium">Sotuvchi</th>
@@ -222,6 +247,7 @@ function SellerSalesSection({ period }: { period: Period }) {
               )}
             </tbody>
           </table>
+          </>
         )}
       </div>
 
@@ -259,7 +285,7 @@ export function HisobotTab() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-4">
-        <div className="flex flex-wrap gap-2">
+        <div className={CHIP_ROW}>
           {(
             [
               ["today", "Bugun"],
@@ -272,8 +298,8 @@ export function HisobotTab() {
               key={key}
               onClick={() => setPeriod(key)}
               className={cn(
-                "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                period === key && "border-accent bg-accent-soft text-accent"
+                CHIP,
+                period === key && CHIP_ACTIVE
               )}
             >
               {label}
@@ -288,24 +314,24 @@ export function HisobotTab() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Card className="p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
+            <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+              <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
                 <TrendingUp size={14} className="text-accent" /> Tushum
               </div>
-              <p className="mt-1 text-xl font-bold">{formatSom(data.revenue)}</p>
+              <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(data.revenue)}</p>
             </Card>
-            <Card className="p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+            <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+              <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
                 <Package size={14} className="text-warning" /> Tannarx
               </div>
-              <p className="mt-1 text-xl font-bold">{formatSom(data.cogs)}</p>
+              <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(data.cogs)}</p>
             </Card>
-            <Card className="p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+            <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+              <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
                 <TrendingDown size={14} className="text-danger" /> Xarajat
               </div>
-              <p className="mt-1 text-xl font-bold">{formatSom(data.expense)}</p>
+              <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(data.expense)}</p>
             </Card>
           </div>
 
@@ -346,11 +372,11 @@ export function HisobotTab() {
               <h3 className="text-sm font-semibold">To&apos;lov usullari</h3>
               <div className="mt-3 flex flex-col gap-2">
                 {data.paymentBreakdown.map((p) => (
-                  <div key={p.method} className="flex items-center gap-3 text-sm">
-                    <span className="w-20 shrink-0 truncate text-muted" title={p.method}>
+                  <div key={p.method} className="flex items-center gap-3 text-sm max-md:flex-wrap max-md:gap-y-1.5">
+                    <span className="w-20 shrink-0 truncate text-muted max-md:w-auto max-md:flex-1" title={p.method}>
                       {p.method}
                     </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted max-md:order-last max-md:basis-full">
                       <div className="h-full rounded-full bg-accent" style={{ width: `${p.pct}%` }} />
                     </div>
                     <span className="w-12 shrink-0 text-right text-xs text-muted">{p.pct}%</span>

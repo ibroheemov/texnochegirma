@@ -89,6 +89,80 @@ body {
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* ---------- Mobile foundations (phones are below md = 768px) ---------- */
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Height of the phone bottom navigation, without the home-indicator inset. */
+  --bottom-nav-h: 64px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767.98px) {
+  /* iOS zooms the page into any focused field whose text is under 16px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* No rubber-band scrolling of the whole app behind sheets and the bottom bar. */
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* Touch feedback: hover styles do not fire on phones, so pressed controls dim instead. */
+@media (hover: none) {
+  .tap:active {
+    opacity: 0.6;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  /* "none", not translateY(0): a lasting transform would trap fixed-position children (camera, scanner). */
+  to { transform: none; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-fade-in { animation: fade-in 180ms ease-out both; }
+@keyframes pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: none; }
+}
+.anim-pop { animation: pop 260ms ease-out both; }
+.anim-sheet { animation: sheet-up 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+@media (min-width: 768px) {
+  .anim-sheet { animation: dialog-in 180ms ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-in,
+  .anim-pop,
+  .anim-sheet { animation: none; }
+}
+
+/* Number fields on phones: the keypad replaces the desktop spinner arrows. */
+@media (max-width: 767.98px) {
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;

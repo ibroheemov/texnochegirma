@@ -23,3 +23,16 @@
 
 .refine-ds .sz-other .btn { flex: none; }
 .refine-ds .sz-error { margin: 0; }
+.refine-ds .sz-prefix { flex: none; color: var(--text); font-size: var(--fs-lg); font-weight: var(--fw-medium); }
+
+/* Phones (< 768px): tighter cards, stacked fields, touch-sized buttons. */
+@media (max-width: 767.98px) {
+  .refine-ds .sz-card { padding: var(--sp-4); gap: var(--sp-4); }
+  .refine-ds .sz-card .rfm-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .refine-ds .sz-card .control { height: 48px; }
+  .refine-ds .sz-card .control input { font-size: 16px; }
+  .refine-ds .sz-card .btn:not(.btn-sm) { min-height: 44px; }
+  .refine-ds .sz-card .btn-sm { min-height: 40px; }
+  .refine-ds .sz-row { gap: var(--sp-3); padding: var(--sp-3) 0; }
+  .refine-ds .sz-head-text h3 { font-size: var(--fs-lg); }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/lib/useIsPhone";
 import { useEffect, useRef, useState } from "react";
 import type { Category, Product } from "@prisma/client";
 import { Modal } from "@/components/ui/Modal";
@@ -18,6 +19,8 @@ import {
   parseInstallmentMarkups,
 } from "@/lib/installment";
 import { imageFileToDataUrl } from "@/lib/resizeImage";
+import { NO_STOCK_SUPPLIER_WARNING, useProductSupplierLabel } from "./productSupplier";
+import { TillSourceField } from "./TillSourceField";
 
 type Supplier = { id: string; name: string; phone: string | null };
 type UnitOption = "dona" | "litr" | "kg" | "metr";
@@ -36,10 +39,14 @@ export function ProductFormModal({
   product?: Product | null;
 }) {
   const isEdit = Boolean(product);
+  // Loaded only while the form is open, so reopening shows receipts added since.
+  const supplierLabel = useProductSupplierLabel(open ? product?.id : undefined);
 
   // Step 1 — barcode
   const [step, setStep] = useState<1 | 2>(isEdit ? 2 : 1);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Phones: the long form is a full-screen page with Save pinned at the bottom.
+  const isPhone = useIsPhone();
 
   // Step 2 — details
   const [name, setName] = useState("");
@@ -66,6 +73,7 @@ export function ProductFormModal({
   const [newSupplierPhone, setNewSupplierPhone] = useState("");
   const [savingSupplier, setSavingSupplier] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "CREDIT">("CASH");
+  const [outsideTill, setOutsideTill] = useState(false);
   const [barcodePrice, setBarcodePrice] = useState("");
   const [onSale, setOnSale] = useState(false);
   const [salePrice, setSalePrice] = useState("");
@@ -113,6 +121,7 @@ export function ProductFormModal({
       setNewSupplierName("");
       setNewSupplierPhone("");
       setPaymentMethod("CASH");
+      setOutsideTill(false);
       setBarcodePrice(product?.barcodePrice != null ? String(product.barcodePrice) : "");
       setOnSale(product?.onSale ?? false);
       setSalePrice(product?.salePrice != null ? String(product.salePrice) : "");
@@ -257,6 +266,7 @@ export function ProductFormModal({
         : {
             supplierId: supplierId || undefined,
             paymentMethod,
+            outsideTill,
             costUsd: currency === "USD" ? Number(costPrice || 0) : undefined,
           }),
     };
@@ -323,12 +333,28 @@ export function ProductFormModal({
     );
   }
 
+  const formActions = (
+    <div className="flex gap-2">
+      {!isEdit && (
+        <Button type="button" variant="secondary" className="flex-1 max-md:h-12" onClick={onClose}>
+          Bekor qilish
+        </Button>
+      )}
+      <Button onClick={save} disabled={saving} className="flex-1 max-md:h-12">
+        {saving && <Loader2 size={16} className="animate-spin" />}
+        Saqlash
+      </Button>
+    </div>
+  );
+
   return (
     <>
     <Modal
       open={open}
       onClose={onClose}
       title={isEdit ? "Mahsulotni tahrirlash" : "Yangi tovar — 2-qadam: Ma'lumotlarni to'ldirish"}
+      size="full"
+      footer={isPhone ? formActions : undefined}
     >
       <div className="flex flex-col gap-3">
         {!isEdit && (
@@ -343,12 +369,13 @@ export function ProductFormModal({
         <Field label="Rasmlar">
           <div className="flex flex-wrap gap-2">
             {images.map((img, idx) => (
-              <div key={idx} className="group relative h-16 w-16 shrink-0">
-                <ProductImage src={img} name={name || "?"} className="h-16 w-16 rounded-lg" />
+              <div key={idx} className="group relative h-20 w-20 shrink-0 md:h-16 md:w-16">
+                <ProductImage src={img} name={name || "?"} className="h-20 w-20 rounded-lg md:h-16 md:w-16" />
                 <button
                   type="button"
                   onClick={() => removeImage(idx)}
-                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-white"
+                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-white"
+                  aria-label="Rasmni olib tashlash"
                 >
                   <X size={12} />
                 </button>
@@ -357,7 +384,7 @@ export function ProductFormModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted hover:border-accent hover:text-accent"
+              className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted hover:border-accent hover:text-accent md:h-16 md:w-16"
             >
               <Upload size={16} />
               <span className="text-[10px]">Yuklash</span>
@@ -365,7 +392,7 @@ export function ProductFormModal({
             <button
               type="button"
               onClick={() => setCameraOpen(true)}
-              className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted hover:border-accent hover:text-accent"
+              className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted hover:border-accent hover:text-accent md:h-16 md:w-16"
             >
               <Camera size={16} />
               <span className="text-[10px]">Kamera</span>
@@ -404,11 +431,24 @@ export function ProductFormModal({
                 </option>
               ))}
             </Select>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setNewCategoryModalOpen(true)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="max-md:h-11 max-md:w-11"
+              aria-label="Yangi kategoriya"
+              onClick={() => setNewCategoryModalOpen(true)}
+            >
               <Plus size={14} />
             </Button>
           </div>
         </Field>
+
+        {isEdit && (
+          <Field label="Tovar beruvchi">
+            <Input value={supplierLabel ?? ""} readOnly disabled />
+          </Field>
+        )}
 
         {!isEdit && (
           <>
@@ -422,11 +462,23 @@ export function ProductFormModal({
                     </option>
                   ))}
                 </Select>
-                <Button type="button" size="sm" variant="secondary" onClick={() => setNewSupplierModalOpen(true)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="max-md:h-11 max-md:w-11"
+                  aria-label="Yangi tovar beruvchi"
+                  onClick={() => setNewSupplierModalOpen(true)}
+                >
                   <Plus size={14} />
                 </Button>
               </div>
             </Field>
+            {supplierId && !(Number(stock) > 0) && (
+              <p role="status" className="rounded-lg bg-warning-soft p-3 text-xs font-medium text-warning">
+                {NO_STOCK_SUPPLIER_WARNING}
+              </p>
+            )}
             {supplierId && (
               <Field label="To'lov usuli">
                 <div className="grid grid-cols-3 gap-1.5">
@@ -442,7 +494,7 @@ export function ProductFormModal({
                       type="button"
                       onClick={() => setPaymentMethod(key)}
                       className={cn(
-                        "rounded-lg border border-border py-2 text-xs font-medium text-muted",
+                        "rounded-lg border border-border py-3 text-sm font-medium text-muted md:py-2 md:text-xs",
                         paymentMethod === key && "border-accent bg-accent-soft text-accent"
                       )}
                     >
@@ -455,13 +507,17 @@ export function ProductFormModal({
           </>
         )}
 
+        {!isEdit && supplierId && paymentMethod !== "CREDIT" && (
+          <TillSourceField outsideTill={outsideTill} onChange={setOutsideTill} />
+        )}
+
         <Field label="Narx valyutasi (tan narxi uchun)">
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => setCurrency("SOM")}
               className={cn(
-                "rounded-lg border border-border py-2 text-xs font-medium text-muted",
+                "rounded-lg border border-border py-3 text-sm font-medium text-muted md:py-2 md:text-xs",
                 currency === "SOM" && "border-accent bg-accent-soft text-accent"
               )}
             >
@@ -471,7 +527,7 @@ export function ProductFormModal({
               type="button"
               onClick={() => setCurrency("USD")}
               className={cn(
-                "rounded-lg border border-border py-2 text-xs font-medium text-muted",
+                "rounded-lg border border-border py-3 text-sm font-medium text-muted md:py-2 md:text-xs",
                 currency === "USD" && "border-accent bg-accent-soft text-accent"
               )}
             >
@@ -482,7 +538,7 @@ export function ProductFormModal({
 
         {currency === "USD" ? (
           <>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field label="Narx ($)">
                 <Input type="number" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} />
               </Field>
@@ -598,17 +654,7 @@ export function ProductFormModal({
         </Field>
 
         {error && <p className="text-sm text-danger">{error}</p>}
-        <div className="flex gap-2">
-          {!isEdit && (
-            <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
-              Bekor qilish
-            </Button>
-          )}
-          <Button onClick={save} disabled={saving} className="flex-1">
-            {saving && <Loader2 size={16} className="animate-spin" />}
-            Saqlash
-          </Button>
-        </div>
+        {!isPhone && formActions}
       </div>
     </Modal>
 

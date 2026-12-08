@@ -2,13 +2,11 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MijozlarTabs } from "@/components/customers/MijozlarTabs";
 import type { CustomerRow } from "@/lib/types";
-import { retireForBranches } from "@/lib/oldDesign";
 
 export default async function MijozlarPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   const session = await getSession();
   if (!session) return null;
-  await retireForBranches(session.storeId, "/admin/yangi-dizayn/mijozlar");
 
   const customers = await prisma.customer.findMany({
     where: { storeId: session.storeId },

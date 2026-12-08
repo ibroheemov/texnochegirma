@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { branchWhere, getScope } from "@/lib/scope";
 import { LAYAWAY_PAYMENT_CATEGORY } from "@/lib/stats";
@@ -23,33 +24,39 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/layaway/[id
     return NextResponse.json({ error: "Bu buyurtmani bekor qilib bo'lmaydi" }, { status: 400 });
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.layawayOrder.update({
-      where: { id },
-      data: { status: "CANCELED", canceledAt: new Date() },
-    });
+  try {
+    await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, order.branchId, async () => {
+        await tx.layawayOrder.update({
+          where: { id },
+          data: { status: "CANCELED", canceledAt: new Date() },
+        });
 
-    // Release the reserved stock back to the warehouse.
-    if (order.productId) {
-      const branchId = order.branchId ?? (await getMainBranchId(session.storeId, tx));
-      await changeStock(tx, { productId: order.productId, branchId, delta: order.qty });
-    }
+        // Release the reserved stock back to the warehouse.
+        if (order.productId) {
+          const branchId = order.branchId ?? (await getMainBranchId(session.storeId, tx));
+          await changeStock(tx, { productId: order.productId, branchId, delta: order.qty });
+        }
 
-    // Refund whatever the customer had already paid in.
-    if (order.paidAmount > 0) {
-      await tx.ledgerEntry.create({
-        data: {
-          storeId: session.storeId,
-          branchId: order.branchId,
-          direction: "OUT",
-          amount: order.paidAmount,
-          method: "CASH",
-          category: LAYAWAY_PAYMENT_CATEGORY,
-          note: `Xaqdorlik bekor qilindi, qaytarildi: ${order.customer.name} — ${order.productName}`,
-        },
-      });
-    }
-  });
+        // Refund whatever the customer had already paid in.
+        if (order.paidAmount > 0) {
+          await tx.ledgerEntry.create({
+            data: {
+              storeId: session.storeId,
+              branchId: order.branchId,
+              direction: "OUT",
+              amount: order.paidAmount,
+              method: "CASH",
+              category: LAYAWAY_PAYMENT_CATEGORY,
+              note: `Xaqdorlik bekor qilindi, qaytarildi: ${order.customer.name} — ${order.productName}`,
+            },
+          });
+        }
+      })
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
 
   return NextResponse.json({ ok: true });
 }

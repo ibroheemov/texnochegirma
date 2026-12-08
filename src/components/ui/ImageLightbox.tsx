@@ -1,5 +1,6 @@
 "use client";
 
+import { Portal } from "@/components/ui/Portal";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +20,7 @@ export function ImageLightbox({
   if (!images.length) return null;
 
   return (
+    <Portal>
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-4"
       onClick={onClose}
@@ -88,5 +90,6 @@ export function ImageLightbox({
         )}
       </span>
     </div>
+    </Portal>
   );
 }

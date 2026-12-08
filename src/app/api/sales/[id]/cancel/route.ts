@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { SALE_CANCEL_CATEGORY } from "@/lib/stats";
@@ -34,41 +35,48 @@ export async function POST(_req: NextRequest, ctx: RouteContext<"/api/sales/[id]
     );
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.sale.update({
-      where: { id },
-      data: { canceled: true, canceledAt: new Date() },
-    });
+  try {
+    await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, sale.branchId, async () => {
+        await tx.sale.update({
+          where: { id },
+          data: { canceled: true, canceledAt: new Date() },
+        });
 
-    // Stock and the refund go back to the branch that made the sale.
-    const branchId = sale.branchId ?? (await getMainBranchId(session.storeId, tx));
-    for (const item of sale.items) {
-      await changeStock(tx, { productId: item.productId, branchId, delta: item.qty });
-    }
+        // Stock and the refund go back to the branch that made the sale.
+        const branchId = sale.branchId ?? (await getMainBranchId(session.storeId, tx));
+        for (const item of sale.items) {
+          await changeStock(tx, { productId: item.productId, branchId, delta: item.qty });
+        }
 
-    if (sale.creditDebt) {
-      await tx.creditLedger.delete({ where: { id: sale.creditDebt.id } });
-    }
+        if (sale.creditDebt) {
+          await tx.creditLedger.delete({ where: { id: sale.creditDebt.id } });
+        }
 
-    if (sale.settlements.length) {
-      await tx.thirdPartySettlement.deleteMany({ where: { saleId: sale.id } });
-    }
+        if (sale.settlements.length) {
+          await tx.thirdPartySettlement.deleteMany({ where: { saleId: sale.id } });
+        }
 
-    const cashBack = sale.cashAmount + sale.cardAmount;
-    if (cashBack > 0) {
-      await tx.ledgerEntry.create({
-        data: {
-          storeId: session.storeId,
-          branchId,
-          direction: "OUT",
-          amount: cashBack,
-          method: sale.cashAmount > 0 && sale.cardAmount > 0 ? "MIXED" : sale.cashAmount > 0 ? "CASH" : "CARD",
-          category: SALE_CANCEL_CATEGORY,
-          note: `Savdo bekor qilindi: ${sale.id}`,
-        },
-      });
-    }
-  });
+        // Cash goes back as cash and card as card, so a mixed sale gets an entry for each.
+        for (const [method, amount] of [["CASH", sale.cashAmount], ["CARD", sale.cardAmount]] as const) {
+          if (amount <= 0) continue;
+          await tx.ledgerEntry.create({
+            data: {
+              storeId: session.storeId,
+              branchId,
+              direction: "OUT",
+              amount,
+              method,
+              category: SALE_CANCEL_CATEGORY,
+              note: `Savdo bekor qilindi: ${sale.id}`,
+            },
+          });
+        }
+      })
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
 
   return NextResponse.json({ ok: true });
 }

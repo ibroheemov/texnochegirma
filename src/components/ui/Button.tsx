@@ -11,9 +11,10 @@ const variantClasses: Record<Variant, string> = {
   danger: "bg-danger text-white hover:opacity-90",
 };
 
+// Phones get taller touch targets (40px / 44px); tablet and desktop keep the original sizes.
 const sizeClasses: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
+  sm: "h-8 px-3 text-sm max-md:h-10",
+  md: "h-10 px-4 text-sm max-md:h-11",
   lg: "h-12 px-5 text-base",
 };
 

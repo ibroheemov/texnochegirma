@@ -67,7 +67,7 @@ export function SellerSoldItemsModal({
               </div>
             </div>
 
-            <div className="flex max-h-72 flex-col overflow-y-auto">
+            <div className="flex flex-col md:max-h-72 md:overflow-y-auto">
               {data.items.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted">Bu davrda sotuv yo&apos;q</p>
               ) : (

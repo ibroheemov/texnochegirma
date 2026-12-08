@@ -163,7 +163,7 @@ export function UnmatchedActions({ paymentId, invoices }: { paymentId: string; i
 
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Select value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} className="h-8 text-xs">
+      <Select value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} className="h-8 text-xs md:h-8">
         <option value="">Hisobni tanlang…</option>
         {invoices.map((i) => (
           <option key={i.id} value={i.id}>

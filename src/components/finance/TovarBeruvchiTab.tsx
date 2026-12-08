@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { StatCard } from "@/components/ui/StatCard";
 import { Modal } from "@/components/ui/Modal";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { Field, Input } from "@/components/ui/Field";
 import { formatSom } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -25,6 +27,10 @@ type SupplierRow = {
   totalUsd: number;
   cash: number;
   card: number;
+  cashUsd: number;
+  cardUsd: number;
+  cashUsdEstimated: boolean;
+  cardUsdEstimated: boolean;
   debt: number;
   debtUsd: number;
   debtUsdEstimated: boolean;
@@ -55,6 +61,9 @@ export function TovarBeruvchiTab({
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
   const [addReceiptOpen, setAddReceiptOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<SupplierRow | null>(null);
+  // Phones open a supplier's purchases as a full-screen page instead of expanding the card in place.
+  const isPhone = useIsPhone();
+  const [sheetSupplier, setSheetSupplier] = useState<SupplierRow | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Spinner only on the first load; later refreshes keep the open panel mounted.
@@ -79,6 +88,27 @@ export function TovarBeruvchiTab({
   const totalCash = suppliers.reduce((s, x) => s + x.cash, 0);
   const totalCard = suppliers.reduce((s, x) => s + x.card, 0);
   const totalDebt = suppliers.reduce((s, x) => s + x.debt, 0);
+  const breakdown = [
+    {
+      label: "Naqd",
+      som: totalCash,
+      usd: suppliers.reduce((s, x) => s + x.cashUsd, 0),
+      estimated: suppliers.some((x) => x.cashUsdEstimated),
+    },
+    {
+      label: "Karta",
+      som: totalCard,
+      usd: suppliers.reduce((s, x) => s + x.cardUsd, 0),
+      estimated: suppliers.some((x) => x.cardUsdEstimated),
+    },
+    {
+      label: "Qarz",
+      som: totalDebt,
+      usd: suppliers.reduce((s, x) => s + x.debtUsd, 0),
+      estimated: suppliers.some((x) => x.debtUsdEstimated),
+      danger: true,
+    },
+  ];
 
   function debtLabel(amount: number) {
     if (showDebtInUsdOnly && usdRate) return formatUsd(amount, usdRate);
@@ -106,28 +136,28 @@ export function TovarBeruvchiTab({
           )}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-3">
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Naqd</p>
-            <p className="text-sm font-bold">{formatSom(totalCash)}</p>
-          </div>
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Karta</p>
-            <p className="text-sm font-bold">{formatSom(totalCard)}</p>
-          </div>
-          <div className="rounded-lg bg-surface-muted p-3 text-center">
-            <p className="text-xs text-muted">Qarz</p>
-            <p className="text-sm font-bold text-danger">{debtLabel(totalDebt)}</p>
-          </div>
+          {breakdown.map((item) => (
+            <div key={item.label} className="rounded-lg bg-surface-muted p-3 text-center">
+              <p className="text-xs text-muted">{item.label}</p>
+              <p className={cn("text-sm font-bold", item.danger && "text-danger")}>
+                {item.estimated && "≈ "}
+                {formatUsdAmount(item.usd)}
+              </p>
+              <p className={cn("text-xs font-semibold", item.danger ? "text-danger/80" : "text-muted")}>
+                {formatSom(item.som)}
+              </p>
+            </div>
+          ))}
         </div>
       </Card>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h3 className="text-sm font-semibold">Yetkazib beruvchilar ro&apos;yxati ({suppliers.length})</h3>
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setAddSupplierOpen(true)}>
+          <Button size="sm" variant="secondary" className="max-md:h-11 max-md:flex-1" onClick={() => setAddSupplierOpen(true)}>
             <Plus size={16} /> Yetkazib beruvchi
           </Button>
-          <Button size="sm" onClick={() => setAddReceiptOpen(true)}>
+          <Button size="sm" className="max-md:h-11 max-md:flex-1" onClick={() => setAddReceiptOpen(true)}>
             <Plus size={16} /> Tovar kirimi
           </Button>
         </div>
@@ -144,11 +174,12 @@ export function TovarBeruvchiTab({
               key={s.id}
               role="button"
               tabIndex={0}
-              onClick={() => setExpandedId(expanded ? null : s.id)}
+              onClick={() => (isPhone ? setSheetSupplier(s) : setExpandedId(expanded ? null : s.id))}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setExpandedId(expanded ? null : s.id);
+                  if (isPhone) setSheetSupplier(s);
+                  else setExpandedId(expanded ? null : s.id);
                 }
               }}
               className={cn(
@@ -172,7 +203,10 @@ export function TovarBeruvchiTab({
                 </div>
                 <ChevronDown
                   size={16}
-                  className={cn("mt-1.5 shrink-0 text-muted transition-transform", expanded && "rotate-180")}
+                  className={cn(
+                    "mt-1.5 shrink-0 text-muted transition-transform max-md:-rotate-90",
+                    expanded && "rotate-180"
+                  )}
                 />
               </div>
               <p className="mt-2 text-xs text-muted">
@@ -201,6 +235,7 @@ export function TovarBeruvchiTab({
                   </div>
                   <Button
                     size="sm"
+                    className="max-md:h-10 max-md:px-5"
                     onClick={(e) => {
                       e.stopPropagation();
                       setPayTarget(s);
@@ -214,7 +249,7 @@ export function TovarBeruvchiTab({
                   <Badge tone="accent">Qarzi yo&apos;q</Badge>
                 </div>
               )}
-              {expanded && (
+              {expanded && !isPhone && (
                 <div className="mt-4 border-t border-border pt-4">
                   <SupplierPurchasesPanel supplierId={s.id} supplierName={s.name} storeUsdRate={usdRate} onPaid={load} />
                 </div>
@@ -224,6 +259,23 @@ export function TovarBeruvchiTab({
           })}
         </div>
       )}
+
+      <BottomSheet
+        open={!!sheetSupplier}
+        onClose={() => setSheetSupplier(null)}
+        title={sheetSupplier?.name ?? ""}
+        description={sheetSupplier?.phone ?? undefined}
+        size="full"
+      >
+        {sheetSupplier && (
+          <SupplierPurchasesPanel
+            supplierId={sheetSupplier.id}
+            supplierName={sheetSupplier.name}
+            storeUsdRate={usdRate}
+            onPaid={load}
+          />
+        )}
+      </BottomSheet>
 
       <AddSupplierModal open={addSupplierOpen} onClose={() => setAddSupplierOpen(false)} onSaved={load} />
       <GoodsReceiptModal

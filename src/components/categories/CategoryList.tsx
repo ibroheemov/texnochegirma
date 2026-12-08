@@ -6,6 +6,7 @@ import { Plus, Pencil, Trash2, Check, X, Tag } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 export type CategoryRow = { id: string; name: string; productCount: number };
 
@@ -16,6 +17,7 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [error, setError] = useState("");
+  const isPhone = useIsPhone();
 
   async function add() {
     if (!newName.trim()) return;
@@ -61,7 +63,7 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Kategoriyalar</h2>
-        <Button size="sm" onClick={() => setAdding(true)}>
+        <Button size="sm" className="max-md:h-10" onClick={() => setAdding(true)}>
           <Plus size={16} /> Qo&apos;shish
         </Button>
       </div>
@@ -77,10 +79,16 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
             placeholder="Kategoriya nomi"
             onKeyDown={(e) => e.key === "Enter" && add()}
           />
-          <Button size="sm" onClick={add}>
+          <Button size="sm" className="max-md:h-11 max-md:w-11 max-md:shrink-0" onClick={add} aria-label="Saqlash">
             <Check size={16} />
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setAdding(false)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="max-md:h-11 max-md:w-11 max-md:shrink-0"
+            onClick={() => setAdding(false)}
+            aria-label="Bekor qilish"
+          >
             <X size={16} />
           </Button>
         </div>
@@ -88,7 +96,7 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {initialCategories.map((c) => (
-          <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+          <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-border p-3 max-md:py-2.5">
             {editingId === c.id ? (
               <div className="flex flex-1 gap-1.5">
                 <Input
@@ -97,7 +105,7 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
                   onChange={(e) => setEditName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && saveEdit(c.id)}
                 />
-                <Button size="sm" onClick={() => saveEdit(c.id)}>
+                <Button size="sm" className="max-md:h-11 max-md:w-11 max-md:shrink-0" onClick={() => saveEdit(c.id)} aria-label="Saqlash">
                   <Check size={14} />
                 </Button>
               </div>
@@ -112,21 +120,27 @@ export function CategoryList({ initialCategories }: { initialCategories: Categor
                     <p className="text-xs text-muted">{c.productCount} ta mahsulot</p>
                   </div>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 gap-1 max-md:gap-2">
                   <button
                     onClick={() => {
                       setEditingId(c.id);
                       setEditName(c.name);
                     }}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-accent"
+                    aria-label={`${c.name}: nomini o'zgartirish`}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-accent max-md:h-10 max-md:w-10"
                   >
-                    <Pencil size={12} />
+                    <Pencil size={isPhone ? 16 : 12} />
                   </button>
                   <button
-                    onClick={() => remove(c.id)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-danger"
+                    onClick={() => {
+                      // Phones ask first: a stray tap is easy there.
+                      if (isPhone && !window.confirm(`"${c.name}" kategoriyasi o'chirilsinmi?`)) return;
+                      void remove(c.id);
+                    }}
+                    aria-label={`${c.name}: o'chirish`}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-danger max-md:h-10 max-md:w-10"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size={isPhone ? 16 : 12} />
                   </button>
                 </div>
               </>

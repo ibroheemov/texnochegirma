@@ -19,6 +19,10 @@ export const LAYAWAY_PAYMENT_CATEGORY = "Xaqdorlik to'lovi";
 // matching "Bekor qilingan va qaytarilgan savdolar ko'rsatkichlarga kirmaydi".
 export const SALE_CANCEL_CATEGORY = "Savdo bekor qilish";
 
+// Ledger entries that set a Naqd or Karta balance to the amount actually there (see /api/ledger/balance). They move
+// the balance only: no money was earned or spent, so they stay out of income and expense figures.
+export const BALANCE_CORRECTION_CATEGORY = "Qoldiq tuzatish";
+
 // Ledger entries tagged with this category are cash/card actually received
 // from a third-party installment company settling a deferred custom-payment
 // sale (see ThirdPartySettlement). These are a direction IN entry only; the
@@ -231,6 +235,7 @@ export async function getFinanceReport(storeId: string, period: string, branchId
       e.direction === "OUT" &&
       e.category !== SUPPLIER_PAYMENT_CATEGORY &&
       e.category !== SALE_CANCEL_CATEGORY &&
+      e.category !== BALANCE_CORRECTION_CATEGORY &&
       e.category !== LAYAWAY_PAYMENT_CATEGORY
   );
   const expense = expenseEntries.reduce((sum, e) => sum + e.amount, 0);

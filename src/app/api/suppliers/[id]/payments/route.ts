@@ -24,6 +24,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/suppliers/[i
       id: p.id,
       amount: p.amount,
       method: p.method,
+      outsideTill: p.outsideTill,
       paidUsd: p.paidUsd,
       createdAt: p.createdAt,
     })),

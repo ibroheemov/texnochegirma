@@ -226,8 +226,9 @@ async function askRegistrationName(store: Store, chatId: string, retry = false) 
   await sendMessage(store.telegramBotToken!, chatId, text, { removeKeyboard: true });
 }
 
-async function askRegistrationPhone(store: Store, chatId: string) {
-  await sendMessage(store.telegramBotToken!, chatId, "📲️ Endi telefon raqamingizni yuboring", {
+async function askRegistrationPhone(store: Store, chatId: string, greeting?: string) {
+  const text = "📲 Telefon raqamingizni yuboring: pastdagi «📱 Telefon raqamni yuborish» tugmasini bosing.";
+  await sendMessage(store.telegramBotToken!, chatId, greeting ? `${greeting}\n\n${text}` : text, {
     requestContact: true,
   });
 }
@@ -256,29 +257,71 @@ function normalizePhone(raw: string) {
   return digits ? `+${digits}` : "";
 }
 
-// Registers the Telegram user as a store customer (same record as Kassa ->
-// Savatcha -> Yangi mijoz). Reuses an existing customer with the same phone
-// number instead of creating a duplicate.
-async function registerCustomer(
+/**
+ * A typed number: a local Uzbek "90 123 45 67" (9 digits) or "998901234567" becomes "+998901234567";
+ * anything else (a foreign number typed in full) keeps its digits as they are.
+ */
+function normalizeTypedPhone(raw: string) {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 9) return `+998${digits}`;
+  return normalizePhone(raw);
+}
+
+/** The last 9 digits: the part every way of writing an Uzbek number shares ("+998 90…", "90…", "998-90-…"). */
+function phoneTail(phone: string | null | undefined) {
+  return (phone ?? "").replace(/\D/g, "").slice(-9);
+}
+
+/** The store's customers with this number, oldest first. Phones are stored as typed, so digits are compared in JS. */
+async function customersWithPhone(storeId: string, tail: string) {
+  if (tail.length < 9) return [];
+  const rows = await prisma.customer.findMany({
+    where: { storeId, phone: { not: null } },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows.filter((c) => phoneTail(c.phone) === tail);
+}
+
+/** Whether any recent online order was placed with this number ("Buyurtmalarim" lists orders by phone). */
+async function phoneHasOrders(storeId: string, tail: string) {
+  if (tail.length < 9) return false;
+  const orders = await prisma.onlineOrder.findMany({
+    where: { storeId },
+    select: { customerPhone: true },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+  return orders.some((o) => phoneTail(o.customerPhone) === tail);
+}
+
+// A customer the store already has (added in Kassa / Mijozlar) shared their own number: attach this Telegram chat
+// to that record and go straight to the menu, with no name or address questions.
+async function linkExistingCustomer(
+  store: Store,
+  chatId: string,
+  sessionId: string,
+  customer: { id: string }
+) {
+  const linked = await prisma.customer.update({ where: { id: customer.id }, data: { telegramChatId: chatId } });
+  await prisma.telegramSession.update({
+    where: { id: sessionId },
+    data: {
+      state: "browsing",
+      customerName: linked.name,
+      customerPhone: linked.phone,
+      customerAddress: linked.address,
+    },
+  });
+  await showMenu(store, chatId, `👋 Xush kelibsiz, ${linked.name}! Siz do'konimizda ro'yxatdan o'tgansiz.`);
+}
+
+// Registers a new Telegram user as a store customer (same record as Kassa -> Savatcha -> Yangi mijoz).
+// Existing customers never get here: they are linked by their shared contact at the phone step.
+async function createCustomer(
   store: Store,
   chatId: string,
   info: { name: string; phone: string; address: string | null }
 ) {
-  const tail = info.phone.replace(/\D/g, "").slice(-9);
-  // Phones are stored as typed (spaces, dashes...), so compare digits in JS.
-  const candidates = tail
-    ? await prisma.customer.findMany({
-        where: { storeId: store.id, telegramChatId: null, phone: { not: null } },
-        orderBy: { createdAt: "asc" },
-      })
-    : [];
-  const existing = candidates.find((c) => (c.phone ?? "").replace(/\D/g, "").endsWith(tail));
-  if (existing) {
-    return prisma.customer.update({
-      where: { id: existing.id },
-      data: { telegramChatId: chatId, address: existing.address || info.address },
-    });
-  }
   return prisma.customer.create({
     data: {
       storeId: store.id,
@@ -380,21 +423,23 @@ export async function handleTelegramUpdate(storeId: string, update: TgUpdate) {
     where: { storeId_telegramChatId: { storeId: store.id, telegramChatId: chatId } },
   });
 
-  // Registration gate: a Telegram user must be registered as a customer
-  // before they can browse or order.
+  // Registration gate: a Telegram user must be a store customer before they can browse or order.
+  // Phone first: a number the store already knows (a customer added in Kassa / Mijozlar) is linked straight away,
+  // so existing customers skip registration. Only a contact shared with Telegram's own button proves the number is
+  // the sender's, so only that can link an existing customer; a typed number may only start a new one.
   if (!customer) {
     const finish = async (address: string | null) => {
-      if (!session.customerName) {
-        await prisma.telegramSession.update({ where: { id: session.id }, data: { state: "register_name" } });
-        await askRegistrationName(store, chatId);
-        return;
-      }
       if (!session.customerPhone) {
         await prisma.telegramSession.update({ where: { id: session.id }, data: { state: "register_phone" } });
         await askRegistrationPhone(store, chatId);
         return;
       }
-      const created = await registerCustomer(store, chatId, {
+      if (!session.customerName) {
+        await prisma.telegramSession.update({ where: { id: session.id }, data: { state: "register_name" } });
+        await askRegistrationName(store, chatId);
+        return;
+      }
+      const created = await createCustomer(store, chatId, {
         name: session.customerName,
         phone: session.customerPhone,
         address,
@@ -404,6 +449,14 @@ export async function handleTelegramUpdate(storeId: string, update: TgUpdate) {
         data: { state: "browsing", customerName: created.name, customerPhone: created.phone, customerAddress: created.address },
       });
       await showMenu(store, chatId, `✅ Ro'yxatdan o'tdingiz, ${created.name}!`);
+    };
+
+    // A new customer's number is saved; next comes the name (or the address, if a name was given earlier).
+    const continueAsNew = async (phone: string) => {
+      const next = session.customerName ? "register_address" : "register_name";
+      await prisma.telegramSession.update({ where: { id: session.id }, data: { customerPhone: phone, state: next } });
+      if (next === "register_address") await askRegistrationAddress(store, chatId);
+      else await askRegistrationName(store, chatId);
     };
 
     if (update.callback_query) {
@@ -416,51 +469,80 @@ export async function handleTelegramUpdate(storeId: string, update: TgUpdate) {
     } else {
       const message = update.message;
       const text = message?.text?.trim();
+
+      // 1. Phone, shared with the button (verified by Telegram when user_id is the sender's own id).
+      if (message?.contact && session.state === "register_phone") {
+        const contactUserId = message.contact.user_id;
+        if (contactUserId != null && message.from && contactUserId !== message.from.id) {
+          await sendMessage(token, chatId, "Iltimos, o'zingizning telefon raqamingizni yuboring.", { requestContact: true });
+          return;
+        }
+        const phone = normalizePhone(message.contact.phone_number);
+        const tail = phoneTail(phone);
+        const verified = contactUserId != null && !!message.from && contactUserId === message.from.id;
+        const matches = await customersWithPhone(store.id, tail);
+        // A customer already linked to another Telegram account is never taken over.
+        const existing = verified ? matches.find((c) => !c.telegramChatId) : undefined;
+        if (existing) {
+          await linkExistingCustomer(store, chatId, session.id, existing);
+          return;
+        }
+        if (!verified && (matches.length > 0 || (await phoneHasOrders(store.id, tail)))) {
+          await askRegistrationPhone(store, chatId, "Bu raqamni tasdiqlab bo'lmadi.");
+          return;
+        }
+        await continueAsNew(phone);
+        return;
+      }
+
+      // 1b. Phone typed as text: fine for a brand-new number, but a number the store already knows must be shared
+      // with the button, or anyone could type it and see that customer's details and orders.
+      if (text && session.state === "register_phone" && /^\+?[\d\s()-]{9,}$/.test(text)) {
+        const phone = normalizeTypedPhone(text);
+        const tail = phoneTail(phone);
+        if (tail.length < 9) {
+          await askRegistrationPhone(store, chatId, "Raqam to'liq emas.");
+          return;
+        }
+        if ((await customersWithPhone(store.id, tail)).length > 0 || (await phoneHasOrders(store.id, tail))) {
+          await askRegistrationPhone(
+            store,
+            chatId,
+            "Bu raqam do'konimizda ro'yxatdan o'tgan. Bu siz ekanligingizni tasdiqlash uchun raqamni tugma orqali yuboring."
+          );
+          return;
+        }
+        await continueAsNew(phone);
+        return;
+      }
+
+      // 2. Name (new customers only).
       if (text && session.state === "register_name" && !text.startsWith("/")) {
         const name = parseFullName(text);
         if (!name) {
           await askRegistrationName(store, chatId, true);
           return;
         }
-        await prisma.telegramSession.update({
-          where: { id: session.id },
-          data: { customerName: name, state: "register_phone" },
-        });
-        await askRegistrationPhone(store, chatId);
+        const next = session.customerPhone ? "register_address" : "register_phone";
+        await prisma.telegramSession.update({ where: { id: session.id }, data: { customerName: name, state: next } });
+        if (next === "register_address") await askRegistrationAddress(store, chatId);
+        else await askRegistrationPhone(store, chatId);
         return;
       }
-      if (message?.contact && session.state === "register_phone") {
-        // Only accept the user's own contact, not a forwarded one.
-        if (message.contact.user_id && message.from && message.contact.user_id !== message.from.id) {
-          await sendMessage(token, chatId, "Iltimos, o'zingizning telefon raqamingizni yuboring.", { requestContact: true });
-          return;
-        }
-        await prisma.telegramSession.update({
-          where: { id: session.id },
-          data: { customerPhone: normalizePhone(message.contact.phone_number), state: "register_address" },
-        });
-        await askRegistrationAddress(store, chatId);
-        return;
-      }
-      if (text && session.state === "register_phone" && /^\+?[\d\s()-]{9,}$/.test(text)) {
-        await prisma.telegramSession.update({
-          where: { id: session.id },
-          data: { customerPhone: normalizePhone(text), state: "register_address" },
-        });
-        await askRegistrationAddress(store, chatId);
-        return;
-      }
+
+      // 3. Address (or the skip button above), then the customer is created.
       if (text && session.state === "register_address" && !text.startsWith("/")) {
         await finish(text);
         return;
       }
     }
-    // Anything else (including /start): begin or restart registration.
+
+    // Anything else (including /start): begin or restart registration at the phone step.
     await prisma.telegramSession.update({
       where: { id: session.id },
-      data: { state: "register_name", customerPhone: null, customerName: null },
+      data: { state: "register_phone", customerPhone: null, customerName: null },
     });
-    await askRegistrationName(store, chatId);
+    await askRegistrationPhone(store, chatId, `Assalomu alaykum! ${store.name} botiga xush kelibsiz.`);
     return;
   }
 
@@ -607,8 +689,8 @@ export async function handleTelegramUpdate(storeId: string, update: TgUpdate) {
     return;
   }
   if (text === BTN_HELP) {
-    // The store's own contact from Sozlamalar (its Telegram username, else its phone).
-    const username = store.telegramUsername?.trim().replace(/^@/, "");
+    // The staff contact from Sozlamalar → Telegram bot, else the store's phone. A pasted link works too.
+    const username = store.telegramSupportUsername?.trim().replace(/^(https?:\/\/)?(t\.me\/)?@?/i, "");
     if (username) {
       await sendMessage(token, chatId, "Yordam uchun xodimimizga yozing:", {
         inlineKeyboard: [[{ text: "👨‍🔧 Xodim bilan bog'lanish", url: `https://t.me/${username}` }]],

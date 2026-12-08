@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { formatSom, formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 
 type Period = "today" | "week" | "month" | "all";
 
@@ -61,7 +62,7 @@ export function SettlementsTab() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-4">
-        <div className="flex flex-wrap gap-2">
+        <div className={CHIP_ROW}>
           {(
             [
               ["today", "Bugun"],
@@ -74,8 +75,8 @@ export function SettlementsTab() {
               key={key}
               onClick={() => setPeriod(key)}
               className={cn(
-                "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                period === key && "border-accent bg-accent-soft text-accent"
+                CHIP,
+                period === key && CHIP_ACTIVE
               )}
             >
               {label}
@@ -84,24 +85,24 @@ export function SettlementsTab() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <Clock size={14} className="text-accent" /> Kutilmoqda
           </div>
-          <p className="mt-1 text-xl font-bold">{formatSom(data?.totals.pendingTotal ?? 0)}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(data?.totals.pendingTotal ?? 0)}</p>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <AlertTriangle size={14} className="text-danger" /> Muddati o&apos;tgan
           </div>
-          <p className="mt-1 text-xl font-bold text-danger">{data?.totals.overdueCount ?? 0}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base text-danger">{data?.totals.overdueCount ?? 0}</p>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <CheckCircle2 size={14} className="text-accent" /> Qabul qilingan (davr)
           </div>
-          <p className="mt-1 text-xl font-bold">{formatSom(data?.totals.receivedTotal ?? 0)}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(data?.totals.receivedTotal ?? 0)}</p>
         </Card>
       </div>
 
@@ -113,7 +114,34 @@ export function SettlementsTab() {
               <Loader2 className="animate-spin text-accent" size={24} />
             </div>
           ) : (
-            <table className="w-full min-w-[560px] border-collapse text-sm">
+            <>
+            <ul className="flex flex-col gap-2.5 md:hidden">
+              {(data?.pending ?? []).map((r) => (
+                <li key={r.id} className="rounded-xl border border-border p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-medium">{r.customerName ?? "—"}</p>
+                      <p className="text-xs text-muted">{r.methodName}</p>
+                    </div>
+                    <p className="whitespace-nowrap text-base font-bold">{formatSom(r.amount)}</p>
+                  </div>
+                  {r.note && <p className="mt-1.5 text-sm text-muted">{r.note}</p>}
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className={cn("text-sm", r.overdue ? "font-medium text-danger" : "text-muted")}>
+                      {formatDate(r.expectedDate)}
+                      {r.overdue && " · muddati o'tgan"}
+                    </span>
+                    <Button className="h-10 shrink-0" onClick={() => setReceiveTarget(r)}>
+                      Qabul qilindi
+                    </Button>
+                  </div>
+                </li>
+              ))}
+              {(data?.pending.length ?? 0) === 0 && (
+                <li className="py-8 text-center text-sm text-muted">Kutilayotgan to&apos;lovlar yo&apos;q</li>
+              )}
+            </ul>
+            <table className="hidden w-full min-w-[560px] border-collapse text-sm md:table">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase text-muted">
                   <th className="py-2 pr-3 font-medium">Mijoz</th>
@@ -152,6 +180,7 @@ export function SettlementsTab() {
                 )}
               </tbody>
             </table>
+            </>
           )}
         </div>
       </Card>
@@ -164,7 +193,26 @@ export function SettlementsTab() {
               <Loader2 className="animate-spin text-accent" size={24} />
             </div>
           ) : (
-            <table className="w-full min-w-[560px] border-collapse text-sm">
+            <>
+            <ul className="flex flex-col divide-y divide-border/60 md:hidden">
+              {(data?.received ?? []).map((r) => (
+                <li key={r.id} className="flex items-start justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-medium">{r.customerName ?? "—"}</p>
+                    <p className="text-xs text-muted">
+                      {r.methodName} · {r.receivedAt && formatDate(r.receivedAt)} ·{" "}
+                      {r.receivedMethod === "CARD" ? "karta" : "naqd"}
+                    </p>
+                    {r.note && <p className="mt-0.5 text-xs text-muted">{r.note}</p>}
+                  </div>
+                  <p className="whitespace-nowrap text-sm font-semibold text-accent">{formatSom(r.amount)}</p>
+                </li>
+              ))}
+              {(data?.received.length ?? 0) === 0 && (
+                <li className="py-8 text-center text-sm text-muted">Bu davrda qabul qilingan to&apos;lov yo&apos;q</li>
+              )}
+            </ul>
+            <table className="hidden w-full min-w-[560px] border-collapse text-sm md:table">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase text-muted">
                   <th className="py-2 pr-3 font-medium">Mijoz</th>
@@ -197,6 +245,7 @@ export function SettlementsTab() {
                 )}
               </tbody>
             </table>
+            </>
           )}
         </div>
       </Card>

@@ -3,7 +3,10 @@
 import { useState } from "react";
 import type { Employee } from "@prisma/client";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, Phone, CheckCircle2, LogOut } from "lucide-react";
+import { Plus, Pencil, Trash2, Phone, CheckCircle2, LogOut, UserRoundCheck, ChevronRight } from "lucide-react";
+import { ActionSheet } from "@/components/ui/ActionSheet";
+import { useIsPhone } from "@/lib/useIsPhone";
+import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -27,6 +30,9 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
   const [fixTarget, setFixTarget] = useState<EmployeeRow | null>(null);
   const [fixTime, setFixTime] = useState("");
   const [fixError, setFixError] = useState("");
+  // Phones: a row opens a sheet with that employee's actions instead of the inline button cluster.
+  const isPhone = useIsPhone();
+  const [menuFor, setMenuFor] = useState<EmployeeRow | null>(null);
 
   function localDateKey(iso: string) {
     const d = new Date(iso);
@@ -69,8 +75,8 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Jami xodimlar" value={String(total)} icon={Users} />
         <StatCard label="Bugun kelgan" value={String(presentCount)} icon={UserCheck} />
         <StatCard label="Hozir ishda" value={String(onShiftCount)} icon={Clock} />
@@ -78,10 +84,11 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
       </div>
 
       <Card className="p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold">Xodimlar ro&apos;yxati</h2>
           <Button
             size="sm"
+            className="max-md:h-10"
             onClick={() => {
               setEditing(null);
               setModalOpen(true);
@@ -93,8 +100,14 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
 
         <div className="mt-4 flex flex-col divide-y divide-border/60">
           {initialEmployees.map((e) => (
-            <div key={e.id} className="flex items-center justify-between gap-3 py-3">
-              <div className="flex items-center gap-2.5">
+            <div
+              key={e.id}
+              role={isPhone ? "button" : undefined}
+              tabIndex={isPhone ? 0 : undefined}
+              onClick={isPhone ? () => setMenuFor(e) : undefined}
+              className={cn("flex items-center justify-between gap-3 py-3", isPhone && "tap cursor-pointer")}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
                 {e.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={e.photoUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
@@ -103,8 +116,8 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
                     {e.name.slice(0, 1).toUpperCase()}
                   </span>
                 )}
-                <div>
-                  <p className="text-sm font-semibold">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold max-md:text-[15px]">
                     {e.name} {e.isCourier && <Badge tone="info">Kuriyer</Badge>}
                   </p>
                   <p className="text-xs text-muted">
@@ -118,6 +131,22 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
                   </p>
                 </div>
               </div>
+              {isPhone ? (
+                <div className="flex shrink-0 items-center gap-1">
+                  {e.unclosedDate ? (
+                    <Badge tone="warning">
+                      <Clock size={12} /> Chiqish?
+                    </Badge>
+                  ) : e.onShift ? (
+                    <Badge tone="accent">Ishda</Badge>
+                  ) : e.presentToday ? (
+                    <Badge tone="accent">Keldi</Badge>
+                  ) : (
+                    <Badge>Kelmagan</Badge>
+                  )}
+                  <ChevronRight size={18} className="text-muted" />
+                </div>
+              ) : (
               <div className="flex items-center gap-2">
                 {e.unclosedDate && (
                   <Button
@@ -166,6 +195,7 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
                   <Trash2 size={14} />
                 </button>
               </div>
+              )}
             </div>
           ))}
           {initialEmployees.length === 0 && (
@@ -173,6 +203,72 @@ export function EmployeeTable({ initialEmployees }: { initialEmployees: Employee
           )}
         </div>
       </Card>
+
+      <ActionSheet
+        open={!!menuFor}
+        onClose={() => setMenuFor(null)}
+        title={menuFor?.name ?? ""}
+        description={
+          menuFor
+            ? `${menuFor.position ?? "Lavozim yo'q"} · ${
+                menuFor.onShift ? "hozir ishda" : menuFor.presentToday ? "bugun keldi" : "bugun kelmagan"
+              }`
+            : undefined
+        }
+        actions={
+          menuFor
+            ? [
+                {
+                  label: "Chiqish vaqtini kiritish",
+                  icon: Clock,
+                  hidden: !menuFor.unclosedDate,
+                  onClick: () => {
+                    setFixTarget(menuFor);
+                    setFixTime(menuFor.workEndTime ?? "");
+                    setFixError("");
+                  },
+                },
+                {
+                  label: "Kelganini belgilash",
+                  icon: UserRoundCheck,
+                  hidden: menuFor.presentToday || menuFor.onShift,
+                  onClick: () => setCheckInTarget(menuFor),
+                },
+                {
+                  label: "Ishdan chiqishini belgilash",
+                  icon: LogOut,
+                  hidden: !menuFor.onShift,
+                  disabled: marking === menuFor.id,
+                  onClick: () => void markCheckout(menuFor.id),
+                },
+                {
+                  label: "Qo'ng'iroq qilish",
+                  icon: Phone,
+                  hidden: !menuFor.phone,
+                  onClick: () => {
+                    window.location.href = `tel:${menuFor.phone!.replace(/[^\d+]/g, "")}`;
+                  },
+                },
+                {
+                  label: "Tahrirlash",
+                  icon: Pencil,
+                  onClick: () => {
+                    setEditing(menuFor);
+                    setModalOpen(true);
+                  },
+                },
+                {
+                  label: "O'chirish",
+                  icon: Trash2,
+                  danger: true,
+                  onClick: () => {
+                    if (window.confirm(`"${menuFor.name}" o'chirilsinmi?`)) void remove(menuFor.id);
+                  },
+                },
+              ]
+            : []
+        }
+      />
 
       <EmployeeFormModal
         open={modalOpen}

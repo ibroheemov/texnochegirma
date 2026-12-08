@@ -73,8 +73,8 @@ export function CreditView() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Nasiyadagi summa" value={formatSom(totalDebt)} icon={Landmark} />
         <StatCard label="To'langan" value={formatSom(totalPaid)} icon={CheckCircle} />
         <StatCard label="Muddati o'tgan" value={formatSom(overdueDebt)} icon={AlertCircle} deltaTone="danger" />
@@ -83,7 +83,12 @@ export function CreditView() {
 
       {ledgers.length > 0 && (
         <div className="flex justify-end">
-          <Button size="sm" variant="secondary" onClick={() => exportCreditLedgersToExcel(ledgers)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="max-md:h-11 max-md:w-full"
+            onClick={() => exportCreditLedgersToExcel(ledgers)}
+          >
             <FileSpreadsheet size={16} /> Excel
           </Button>
         </div>
@@ -168,7 +173,58 @@ function CreditGroup({
           const remaining = l.totalAmount - l.paidAmount;
           const days = Math.abs(daysBetween(new Date(l.dueDate), now));
           return (
-            <div key={l.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div key={l.id} className="py-3">
+              {/* Phones: name and status, then amount and due date, then full-width actions. */}
+              <div className="flex flex-col gap-2.5 md:hidden">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
+                    {l.customer.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold">{l.customer.name}</p>
+                    {l.customer.phone && (
+                      <a href={`tel:${l.customer.phone.replace(/[^\d+]/g, "")}`} className="-my-2 flex min-h-9 w-fit items-center gap-1 text-xs text-accent">
+                        <Phone size={11} /> {l.customer.phone}
+                      </a>
+                    )}
+                  </div>
+                  {readOnly ? (
+                    <Badge tone="accent">To&apos;langan</Badge>
+                  ) : overdueStyle ? (
+                    <Badge tone="danger">{days} kun o&apos;tgan</Badge>
+                  ) : (
+                    <Badge tone="warning">{days} kun qoldi</Badge>
+                  )}
+                </div>
+                <div className="flex items-end justify-between gap-3 rounded-xl bg-surface-muted px-3 py-2.5">
+                  <div>
+                    <p className="text-xs text-muted">Qoldiq / jami</p>
+                    <p className="text-[15px] font-bold tabular-nums">
+                      {formatSom(remaining)}{" "}
+                      <span className="text-xs font-normal text-muted">/ {formatSom(l.totalAmount)}</span>
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right text-xs text-muted">
+                    Muddat
+                    <span className="block text-sm font-medium text-foreground">{formatDate(l.dueDate)}</span>
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    className="h-11 flex-1"
+                    onClick={() => onHistory({ id: l.customer.id, name: l.customer.name })}
+                  >
+                    <History size={16} /> Tarix
+                  </Button>
+                  {!readOnly && (
+                    <Button className="h-11 flex-1" onClick={() => onPay(l)}>
+                      To&apos;lash
+                    </Button>
+                  )}
+                </div>
+              </div>
+            <div className="hidden md:flex md:flex-row md:items-center md:justify-between md:gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
                   {l.customer.name.slice(0, 1).toUpperCase()}
@@ -212,6 +268,7 @@ function CreditGroup({
                   </Button>
                 )}
               </div>
+            </div>
             </div>
           );
         })}
@@ -387,7 +444,7 @@ function CustomerPaymentHistoryModal({
               </div>
             </div>
 
-            <div className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto">
+            <div className="flex flex-col gap-3 md:max-h-[28rem] md:overflow-y-auto">
               {data.ledgers.length === 0 ? (
                 <p className="py-10 text-center text-sm text-muted">Bu mijozning nasiya yozuvi yo&apos;q</p>
               ) : (

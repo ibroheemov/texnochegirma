@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/lib/useIsPhone";
 import { useEffect, useRef, useState } from "react";
 import type { Employee } from "@prisma/client";
 import { Modal } from "@/components/ui/Modal";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { TimePicker24 } from "@/components/ui/TimePicker24";
 import { Eye, EyeOff, Loader2, Camera, MapPin, CheckCircle2, ScanFace, AlertTriangle } from "lucide-react";
 import { detectFaceDescriptor } from "@/lib/faceapi-client";
+import { ALL_WEEKDAYS, WEEKDAY_LABELS, WEEKDAY_NAMES } from "@/lib/workDays";
 
 function safeParseDescriptor(raw: string): number[] | null {
   try {
@@ -31,6 +33,7 @@ export function EmployeeFormModal({
   employee?: Employee | null;
   defaultIsCourier?: boolean;
 }) {
+  const isPhone = useIsPhone();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [login, setLogin] = useState("");
@@ -39,6 +42,7 @@ export function EmployeeFormModal({
   const [isCourier, setIsCourier] = useState(false);
   const [salaryType, setSalaryType] = useState<"monthly" | "daily" | "hourly">("monthly");
   const [salary, setSalary] = useState("");
+  const [workDays, setWorkDays] = useState<number[]>(ALL_WEEKDAYS);
   const [workStartTime, setWorkStartTime] = useState("");
   const [workEndTime, setWorkEndTime] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
@@ -64,6 +68,7 @@ export function EmployeeFormModal({
         employee?.salaryType === "DAILY" ? "daily" : employee?.salaryType === "HOURLY" ? "hourly" : "monthly"
       );
       setSalary(employee ? String(employee.salary) : "");
+      setWorkDays(employee?.workDays?.length ? employee.workDays : ALL_WEEKDAYS);
       setWorkStartTime(employee?.workStartTime ?? "");
       setWorkEndTime(employee?.workEndTime ?? "");
       setPhotoUrl(employee?.photoUrl ?? "");
@@ -113,6 +118,10 @@ export function EmployeeFormModal({
       setError("Parol kiriting");
       return;
     }
+    if (workDays.length === 0) {
+      setError("Kamida bitta ish kunini tanlang");
+      return;
+    }
     setSaving(true);
     setError("");
     const res = await fetch(employee ? `/api/employees/${employee.id}` : "/api/employees", {
@@ -126,6 +135,7 @@ export function EmployeeFormModal({
         isCourier,
         salary,
         salaryType: salaryType === "daily" ? "DAILY" : salaryType === "hourly" ? "HOURLY" : "MONTHLY",
+        workDays,
         workStartTime: workStartTime || null,
         workEndTime: workEndTime || null,
         photoUrl,
@@ -146,14 +156,34 @@ export function EmployeeFormModal({
     onClose();
   }
 
+  // Phones: the long form is a full-screen page with the save button pinned at the bottom.
+  const saveButton = (
+    <Button onClick={save} disabled={saving} className="mt-2 max-md:mt-0 max-md:h-12 max-md:w-full">
+      {saving && <Loader2 size={16} className="animate-spin" />}
+      {employee ? "Saqlash" : "Qo'shish"}
+    </Button>
+  );
+
   return (
-    <Modal open={open} onClose={onClose} title={employee ? "Xodimni tahrirlash" : "Yangi xodim qo'shish"}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={employee ? "Xodimni tahrirlash" : "Yangi xodim qo'shish"}
+      size="full"
+      footer={isPhone ? saveButton : undefined}
+    >
       <div className="flex flex-col gap-3">
         <Field label="Ism *">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Telefon">
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" />
+          <Input
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+998 90 123 45 67"
+          />
         </Field>
         <Field label="Login *">
           <Input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="login" />
@@ -237,6 +267,34 @@ export function EmployeeFormModal({
           />
         </Field>
 
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium text-muted">Ish kunlari</legend>
+          <div className="grid grid-cols-7 gap-1">
+            {ALL_WEEKDAYS.map((day) => {
+              const on = workDays.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={WEEKDAY_NAMES[day]}
+                  onClick={() =>
+                    setWorkDays((days) => (on ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b)))
+                  }
+                  className={`rounded-lg border py-2 text-xs font-medium transition-colors max-md:py-3 ${
+                    on ? "border-accent bg-accent-soft text-accent" : "border-border text-muted"
+                  }`}
+                >
+                  {WEEKDAY_LABELS[day]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Tanlanmagan kunlar dam olish kuni: bu kunlarda kelmasa, kelmagan kun hisoblanmaydi.
+          </p>
+        </fieldset>
+
         <div className="grid grid-cols-2 gap-2">
           <Field label="Ish boshlanishi (ixtiyoriy)">
             <TimePicker24 value={workStartTime} onChange={setWorkStartTime} />
@@ -283,10 +341,7 @@ export function EmployeeFormModal({
         </div>
 
         {error && <p className="text-sm text-danger">{error}</p>}
-        <Button onClick={save} disabled={saving} className="mt-2">
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          {employee ? "Saqlash" : "Qo'shish"}
-        </Button>
+        {!isPhone && saveButton}
       </div>
     </Modal>
   );

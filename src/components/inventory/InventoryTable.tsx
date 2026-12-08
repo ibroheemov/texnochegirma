@@ -34,6 +34,8 @@ import { InventoryFilterModal, emptyInventoryFilters, type InventoryFilters } fr
 import { GoodsReceiptModal, type SupplierOption } from "./GoodsReceiptModal";
 import { ImportProductsModal } from "./ImportProductsModal";
 import { exportProductsToExcel } from "@/lib/exportExcel";
+import { useIsPhone } from "@/lib/useIsPhone";
+import { InventoryMobile } from "./InventoryMobile";
 
 type ProductWithCategory = Product & { category: Category | null };
 type StatusFilter = "all" | "available" | "low" | "out" | "discount";
@@ -49,12 +51,16 @@ export function InventoryTable({
   initialProducts,
   categories,
   usdRate,
+  phoneGuess,
 }: {
   initialProducts: ProductWithCategory[];
   categories: Category[];
   usdRate?: number | null;
+  /** Server's guess from the user agent, so phones render the phone list from the first paint. */
+  phoneGuess?: boolean;
 }) {
   const router = useRouter();
+  const isPhone = useIsPhone(phoneGuess);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [modalOpen, setModalOpen] = useState(false);
@@ -168,6 +174,93 @@ export function InventoryTable({
       return;
     }
     router.refresh();
+  }
+
+  function openZoom(p: ProductWithCategory) {
+    if (!productImages(p).length) return;
+    setLightboxProduct(p);
+    setLightboxIndex(0);
+  }
+
+  const dialogs = (
+    <>
+      <ProductFormModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSaved={() => router.refresh()}
+        categories={categories}
+        product={editing}
+      />
+      <BarcodeLabelsModal open={barcodeOpen} onClose={() => setBarcodeOpen(false)} products={filtered} />
+      <ImportProductsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => router.refresh()}
+        categoryNames={categories.map((c) => c.name)}
+      />
+      <GoodsReceiptModal
+        open={!!restockTarget}
+        onClose={() => setRestockTarget(null)}
+        onSaved={() => router.refresh()}
+        suppliers={suppliers}
+        products={initialProducts}
+        storeUsdRate={usdRate}
+        initialProductId={restockTarget?.id}
+      />
+      <InventoryFilterModal
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        categories={categories}
+        value={filters}
+        onApply={setFilters}
+      />
+      {lightboxProduct && lightboxImages.length > 0 && (
+        <ImageLightbox
+          title={lightboxProduct.name}
+          images={lightboxImages}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+          onClose={() => setLightboxProduct(null)}
+        />
+      )}
+    </>
+  );
+
+  if (isPhone) {
+    return (
+      <>
+        <InventoryMobile
+          products={sorted}
+          total={sorted.length}
+          query={query}
+          onQuery={setQuery}
+          status={status}
+          onStatus={setStatus}
+          filtersActive={filtersActive}
+          onFilter={() => setFilterOpen(true)}
+          sortBySold={sortBySold}
+          onSortBySold={() => setSortBySold((v) => !v)}
+          soldPeriod={soldPeriod}
+          onSoldPeriod={setSoldPeriod}
+          soldLoading={soldLoading}
+          soldMap={soldMap}
+          deleteError={deleteError}
+          deletingId={deletingId}
+          onAdd={openAdd}
+          onEdit={openEdit}
+          onRestock={setRestockTarget}
+          onDelete={(p) => {
+            // A mistaken tap is easy on a phone, so deleting asks first here.
+            if (window.confirm(`"${p.name}" o'chirilsinmi?`)) void remove(p.id);
+          }}
+          onZoom={openZoom}
+          onExport={() => exportProductsToExcel(filtered)}
+          onImport={() => setImportOpen(true)}
+          onBarcode={() => setBarcodeOpen(true)}
+        />
+        {dialogs}
+      </>
+    );
   }
 
   return (
@@ -348,45 +441,7 @@ export function InventoryTable({
         )}
       </div>
 
-      <ProductFormModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSaved={() => router.refresh()}
-        categories={categories}
-        product={editing}
-      />
-      <BarcodeLabelsModal open={barcodeOpen} onClose={() => setBarcodeOpen(false)} products={filtered} />
-      <ImportProductsModal
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImported={() => router.refresh()}
-        categoryNames={categories.map((c) => c.name)}
-      />
-      <GoodsReceiptModal
-        open={!!restockTarget}
-        onClose={() => setRestockTarget(null)}
-        onSaved={() => router.refresh()}
-        suppliers={suppliers}
-        products={initialProducts}
-        storeUsdRate={usdRate}
-        initialProductId={restockTarget?.id}
-      />
-      <InventoryFilterModal
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        categories={categories}
-        value={filters}
-        onApply={setFilters}
-      />
-      {lightboxProduct && lightboxImages.length > 0 && (
-        <ImageLightbox
-          title={lightboxProduct.name}
-          images={lightboxImages}
-          index={lightboxIndex}
-          onIndexChange={setLightboxIndex}
-          onClose={() => setLightboxProduct(null)}
-        />
-      )}
+      {dialogs}
     </Card>
   );
 }

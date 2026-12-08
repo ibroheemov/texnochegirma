@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { SUPPLIER_PAYMENT_CATEGORY } from "@/lib/stats";
+import { BALANCE_CORRECTION_CATEGORY, SUPPLIER_PAYMENT_CATEGORY } from "@/lib/stats";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
   const categories = rows
     .map((r) => r.category!)
-    .filter((c) => c !== SUPPLIER_PAYMENT_CATEGORY)
+    .filter((c) => c !== SUPPLIER_PAYMENT_CATEGORY && c !== BALANCE_CORRECTION_CATEGORY)
     .sort();
 
   return NextResponse.json({ categories });

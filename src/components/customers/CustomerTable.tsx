@@ -28,6 +28,8 @@ import { formatSom } from "@/lib/format";
 import { CustomerFormModal } from "./CustomerFormModal";
 import { CustomerPurchasesModal } from "./CustomerPurchasesModal";
 import type { CustomerRow } from "@/lib/types";
+import { useIsPhone } from "@/lib/useIsPhone";
+import { CustomerListMobile } from "./CustomerListMobile";
 
 export type { CustomerRow };
 
@@ -86,6 +88,7 @@ export function CustomerTable({ initialCustomers }: { initialCustomers: Customer
   const [purchasesCustomer, setPurchasesCustomer] = useState<CustomerRow | null>(null);
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const isPhone = useIsPhone();
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -126,6 +129,13 @@ export function CustomerTable({ initialCustomers }: { initialCustomers: Customer
     return [...filtered].sort((a, b) => (a[field] - b[field]) * dir);
   }, [filtered, sortKey, sortDir]);
 
+  const statusOptions: [StatusFilter, string][] = [
+    ["all", `Hammasi (${stats.total})`],
+    ["debtors", `Qarzdorlar (${stats.debtors})`],
+    ["paid", `To'langan (${stats.total - stats.debtors})`],
+    ["dueSoon", `Muddati yaqin (${stats.dueSoon})`],
+  ];
+
   async function remove(id: string) {
     setError("");
     const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
@@ -139,13 +149,42 @@ export function CustomerTable({ initialCustomers }: { initialCustomers: Customer
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Jami mijozlar" value={String(stats.total)} icon={Users} />
         <StatCard label="Qarzdorlar" value={String(stats.debtors)} icon={AlertCircle} deltaTone="danger" />
         <StatCard label="Jami qarz" value={formatSom(stats.totalDebt)} icon={Landmark} />
         <StatCard label="Muddati yaqin" value={String(stats.dueSoon)} icon={Clock} deltaTone="danger" />
       </div>
 
+      {isPhone ? (
+        <CustomerListMobile
+          customers={sorted}
+          statusOptions={statusOptions}
+          status={status}
+          onStatus={setStatus}
+          query={query}
+          onQuery={setQuery}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={(key, dir) => {
+            setSortKey(key);
+            setSortDir(dir);
+          }}
+          error={error}
+          onAdd={() => {
+            setEditing(null);
+            setModalOpen(true);
+          }}
+          onEdit={(c) => {
+            setEditing(c);
+            setModalOpen(true);
+          }}
+          onDelete={(c) => {
+            if (window.confirm(`"${c.name}" o'chirilsinmi?`)) void remove(c.id);
+          }}
+          onPurchases={setPurchasesCustomer}
+        />
+      ) : (
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-xs">
@@ -169,14 +208,7 @@ export function CustomerTable({ initialCustomers }: { initialCustomers: Customer
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          {(
-            [
-              ["all", `Hammasi (${stats.total})`],
-              ["debtors", `Qarzdorlar (${stats.debtors})`],
-              ["paid", `To'langan (${stats.total - stats.debtors})`],
-              ["dueSoon", `Muddati yaqin (${stats.dueSoon})`],
-            ] as [StatusFilter, string][]
-          ).map(([key, label]) => (
+          {statusOptions.map(([key, label]) => (
             <button
               key={key}
               onClick={() => setStatus(key)}
@@ -297,13 +329,14 @@ export function CustomerTable({ initialCustomers }: { initialCustomers: Customer
         )}
       </div>
 
+      </Card>
+      )}
       <CustomerFormModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSaved={() => router.refresh()}
         customer={editing}
       />
-      </Card>
       <CustomerPurchasesModal
         open={!!purchasesCustomer}
         onClose={() => setPurchasesCustomer(null)}

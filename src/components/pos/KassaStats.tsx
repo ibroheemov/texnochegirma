@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Receipt, Wallet, ShoppingBag } from "lucide-react";
+import { Receipt, Wallet, ShoppingBag, Eye, EyeOff } from "lucide-react";
 import { StatCard } from "@/components/ui/StatCard";
 import { PeriodSelect } from "./PeriodSelect";
 import { SalesDetailModal } from "./SalesDetailModal";
@@ -74,20 +74,59 @@ export function KassaStats({
 
   const showDelta = period.kind === "today";
 
+  const salesDelta = delta(summary.totalSales, prevSummary.totalSales);
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Phones: one compact strip, so the products start near the top of the screen. */}
+      <div className="flex flex-col gap-2 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted">{loading ? "Yuklanmoqda..." : periodLabel(period)}</p>
+          <PeriodSelect value={period} onChange={setPeriod} />
+        </div>
+        <div className="stat-tile grid grid-cols-[1.4fr_1fr_1fr] divide-x divide-white/25 rounded-2xl py-3 shadow-sm">
+          <div className="flex min-w-0 flex-col px-3">
+            <span className="flex items-center gap-1 text-xs font-medium text-white/80">
+              Savdo
+              <button
+                type="button"
+                onClick={() => setSalesAmountVisible((v) => !v)}
+                aria-label={salesAmountVisible ? "Summani yashirish" : "Summani ko'rsatish"}
+                className="tap -my-3 -ml-2 flex h-10 w-10 items-center justify-center"
+              >
+                {salesAmountVisible ? <Eye size={14} /> : <EyeOff size={14} />}
+              </button>
+            </span>
+            <button type="button" onClick={() => setModal("sales")} className="tap text-left">
+              <span className="block truncate text-base font-bold tabular-nums text-white">
+                {salesAmountVisible ? formatSom(summary.totalSales) : "••••••"}
+              </span>
+              {showDelta && <span className="block text-[11px] text-white/80">{salesDelta} kechaga</span>}
+            </button>
+          </div>
+          <button type="button" onClick={() => setModal("sales")} className="tap flex min-w-0 flex-col px-3 text-left">
+            <span className="py-1.5 text-xs font-medium text-white/80">Cheklar</span>
+            <span className="text-base font-bold tabular-nums text-white">{summary.receipts}</span>
+          </button>
+          <button type="button" onClick={() => setModal("items")} className="tap flex min-w-0 flex-col px-3 text-left">
+            <span className="py-1.5 text-xs font-medium text-white/80">Sotildi</span>
+            <span className="truncate text-base font-bold tabular-nums text-white">{summary.itemsSold} dona</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="hidden flex-wrap items-center justify-between gap-2 md:flex">
         <p className="text-xs text-muted">{loading ? "Yuklanmoqda..." : periodLabel(period)}</p>
         <PeriodSelect value={period} onChange={setPeriod} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid xl:grid-cols-3">
         <StatCard
           label="Savdo summasi"
           value={formatSom(summary.totalSales)}
           icon={Wallet}
           onClick={() => setModal("sales")}
-          delta={showDelta ? delta(summary.totalSales, prevSummary.totalSales) : undefined}
+          delta={showDelta ? salesDelta : undefined}
           deltaLabel={showDelta ? "kechagiga nisbatan" : undefined}
           deltaTone={summary.totalSales >= prevSummary.totalSales ? "accent" : "danger"}
           masked={!salesAmountVisible}

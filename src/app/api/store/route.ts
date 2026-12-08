@@ -24,6 +24,7 @@ const STRING_FIELDS = [
   "telegramChannelUsername",
   "telegramBotToken",
   "telegramChatId",
+  "telegramSupportUsername",
   "fxChannelUsername",
   "fxKeyword",
 ] as const;

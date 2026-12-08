@@ -1,4 +1,3 @@
-import { resolveFeatures } from "@/lib/features";
 import { checkInPlace } from "@/lib/branchLocation";
 import { productImageOmit, withImageUrls } from "@/lib/productImageUrls";
 import { getScope } from "@/lib/scope";
@@ -81,12 +80,7 @@ export default async function KassaPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      {resolveFeatures(store?.features).requireShift && (
-        <a href="/admin/yangi-dizayn" className="rounded-lg bg-accent-soft p-3 text-sm font-medium text-accent">
-          Sotish uchun smena ochish kerak. Smena yangi kassada ochiladi →
-        </a>
-      )}
+    <div className="flex flex-col gap-4 md:gap-6">
       {me && (
         <MyAttendanceCard
           employeeId={me.id}
@@ -122,6 +116,7 @@ export default async function KassaPage() {
             : {}
         }
         receipt={receiptSettings}
+        hasBottomNav={!isEmployee}
       />
     </div>
   );

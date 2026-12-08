@@ -44,11 +44,15 @@ export function PendingOrders({ soundAlert = true }: { soundAlert?: boolean }) {
   }, []);
 
   async function act(id: string, status: "CONFIRMED" | "CANCELED") {
-    await fetch(`/api/orders/${id}`, {
+    const res = await fetch(`/api/orders/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      window.alert(data.error ?? "Xatolik yuz berdi");
+    }
     load();
   }
 
@@ -80,12 +84,17 @@ export function PendingOrders({ soundAlert = true }: { soundAlert?: boolean }) {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-accent">{formatSom(o.total)}</span>
-              <Button size="sm" onClick={() => act(o.id, "CONFIRMED")}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-full text-base font-bold text-accent sm:w-auto sm:text-sm">{formatSom(o.total)}</span>
+              <Button size="sm" className="flex-1 max-md:h-11 sm:flex-none" onClick={() => act(o.id, "CONFIRMED")}>
                 Qabul qilish
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => act(o.id, "CANCELED")}>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="flex-1 max-md:h-11 sm:flex-none"
+                onClick={() => act(o.id, "CANCELED")}
+              >
                 Bekor qilish
               </Button>
             </div>

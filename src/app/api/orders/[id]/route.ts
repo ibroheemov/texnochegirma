@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { branchWhere, getScope } from "@/lib/scope";
 import { recordSaleForDeliveredOrder, revertSaleForOrder } from "@/lib/orderSales";
@@ -47,21 +48,28 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/orders/[id
     if (noShift) return noShift;
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    if (statusChanged) {
-      // Compare-and-set on the old status so a double click can't record the sale twice.
-      const { count } = await tx.onlineOrder.updateMany({ where: { id, status: order.status }, data });
-      if (count === 0) return null;
+  let updated;
+  try {
+    updated = await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, order.branchId, async () => {
+        if (statusChanged) {
+          // Compare-and-set on the old status so a double click can't record the sale twice.
+          const { count } = await tx.onlineOrder.updateMany({ where: { id, status: order.status }, data });
+          if (count === 0) return null;
 
-      if (data.status === "DELIVERED") {
-        await recordSaleForDeliveredOrder(tx, order);
-      } else if (order.status === "DELIVERED") {
-        await revertSaleForOrder(tx, order);
-      }
-      return tx.onlineOrder.findUniqueOrThrow({ where: { id } });
-    }
-    return tx.onlineOrder.update({ where: { id }, data });
-  });
+          if (data.status === "DELIVERED") {
+            await recordSaleForDeliveredOrder(tx, order);
+          } else if (order.status === "DELIVERED") {
+            await revertSaleForOrder(tx, order);
+          }
+          return tx.onlineOrder.findUniqueOrThrow({ where: { id } });
+        }
+        return tx.onlineOrder.update({ where: { id }, data });
+      })
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
   if (!updated) return NextResponse.json({ error: "Buyurtma holati allaqachon o'zgartirilgan" }, { status: 409 });
 
   return NextResponse.json({ order: updated });

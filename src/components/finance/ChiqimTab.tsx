@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatSom, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 import { LedgerFormModal } from "./FinanceView";
 
 type Period = "today" | "week" | "month" | "all";
@@ -48,7 +49,7 @@ export function ChiqimTab() {
     <div className="flex flex-col gap-4">
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className={CHIP_ROW}>
             {(
               [
                 ["today", "Bugun"],
@@ -61,15 +62,15 @@ export function ChiqimTab() {
                 key={key}
                 onClick={() => setPeriod(key)}
                 className={cn(
-                  "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                  period === key && "border-accent bg-accent-soft text-accent"
+                  CHIP,
+                  period === key && CHIP_ACTIVE
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Button size="sm" className="max-md:h-11 max-md:text-[15px]" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> Xarajat qo&apos;shish
           </Button>
         </div>
@@ -85,19 +86,19 @@ export function ChiqimTab() {
             <div className="flex items-center gap-2 text-sm font-semibold text-muted">
               <Receipt size={16} className="text-danger" /> Jami xarajat
             </div>
-            <p className="mt-2 text-2xl font-bold">{formatSom(data?.total ?? 0)}</p>
+            <p className="mt-2 text-xl font-bold md:text-2xl">{formatSom(data?.total ?? 0)}</p>
             <p className="mt-1 text-xs text-muted">{data?.manualCount ?? 0} ta xarajat</p>
           </Card>
 
           {data && data.byCategory.length > 0 && (
             <Card className="p-4">
               <h3 className="text-sm font-semibold">Xarajat taqsimoti</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className={cn("mt-3", CHIP_ROW)}>
                 <button
                   onClick={() => setActiveCategory(null)}
                   className={cn(
-                    "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                    !activeCategory && "border-accent bg-accent-soft text-accent"
+                    CHIP,
+                    !activeCategory && CHIP_ACTIVE
                   )}
                 >
                   Barchasi
@@ -107,8 +108,8 @@ export function ChiqimTab() {
                     key={c.category}
                     onClick={() => setActiveCategory(c.category)}
                     className={cn(
-                      "flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                      activeCategory === c.category && "border-accent bg-accent-soft text-accent"
+                      CHIP, "flex items-center gap-1.5",
+                      activeCategory === c.category && CHIP_ACTIVE
                     )}
                   >
                     {c.category}
@@ -134,7 +135,7 @@ export function ChiqimTab() {
                         {formatDateTime(e.createdAt)}
                       </p>
                     </div>
-                    <span className="text-sm font-semibold text-danger">-{formatSom(e.amount)}</span>
+                    <span className="whitespace-nowrap pl-3 text-sm font-semibold text-danger">-{formatSom(e.amount)}</span>
                   </div>
                 ))}
               </div>

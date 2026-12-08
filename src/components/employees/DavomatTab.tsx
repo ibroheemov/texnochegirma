@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE } from "@/components/ui/chips";
 import { Button } from "@/components/ui/Button";
 import { AttendanceEditModal } from "./AttendanceEditModal";
 
@@ -68,7 +69,7 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 md:gap-4">
         <StatCard label="O'rtacha ishlash" value={avgLabel()} icon={Clock} />
         <StatCard label="Bugun kelgan" value={String(stats.presentToday)} icon={CheckCircle2} />
         <StatCard label="Jami yozuvlar" value={String(stats.total)} icon={ListChecks} />
@@ -87,8 +88,8 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
               key={key}
               onClick={() => setPeriod(key)}
               className={cn(
-                "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                period === key && "border-accent bg-accent-soft text-accent"
+                CHIP,
+                period === key && CHIP_ACTIVE
               )}
             >
               {label}
@@ -96,7 +97,7 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
           ))}
           <Button
             size="sm"
-            className="ml-auto"
+            className="ml-auto max-md:order-last max-md:ml-0 max-md:h-11 max-md:w-full"
             onClick={() => {
               setEditing(null);
               setEditorOpen(true);
@@ -107,7 +108,7 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
           <select
             value={employeeId}
             onChange={(e) => setEmployeeId(e.target.value)}
-            className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent max-md:h-11 max-md:w-full max-md:text-sm"
           >
             <option value="all">Barcha xodimlar</option>
             {employees.map((e) => (
@@ -133,7 +134,7 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
                     <p className="text-sm font-medium">{r.employee.name}</p>
                     <p className="text-xs text-muted">{formatDate(r.date)}</p>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-muted">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted">
                     {r.checkIn && <span>Keldi: {formatDateTime(r.checkIn)}</span>}
                     {r.checkOut && <span>Ketdi: {formatDateTime(r.checkOut)}</span>}
                     {r.withinRange != null &&
@@ -157,7 +158,7 @@ export function DavomatTab({ employees }: { employees: { id: string; name: strin
                         setEditing(r);
                         setEditorOpen(true);
                       }}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-accent"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-foreground hover:text-accent max-md:ml-auto max-md:h-10 max-md:w-10"
                       aria-label="Tahrirlash"
                       title="Tahrirlash"
                     >

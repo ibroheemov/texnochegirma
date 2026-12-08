@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Users, Truck, Package, ListChecks, Wallet } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { SectionTabs } from "@/components/ui/SectionTabs";
 import { EmployeeTable, type EmployeeRow } from "./EmployeeTable";
 import { KuriyerlarTab } from "./KuriyerlarTab";
 import { XodimlarYetkazishTab } from "./XodimlarYetkazishTab";
@@ -27,21 +27,7 @@ export function XodimlarTabs({ employees }: { employees: EmployeeRow[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors",
-              tab === t.key && "bg-accent-soft text-accent"
-            )}
-          >
-            <t.icon size={15} />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs tabs={TABS} value={tab} onChange={setTab} label="Xodimlar bo'limlari" />
 
       {tab === "xodimlar" && <EmployeeTable initialEmployees={employees} />}
       {tab === "kuriyerlar" && <KuriyerlarTab />}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { branchWhere, getScope } from "@/lib/scope";
 
@@ -23,16 +24,25 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/ledger/[id
     return NextResponse.json({ error: "Summani kiriting" }, { status: 400 });
   }
 
-  const entry = await prisma.ledgerEntry.update({
-    where: { id },
-    data: {
-      direction: body.direction === "OUT" ? "OUT" : "IN",
-      amount,
-      method: body.method === "CARD" ? "CARD" : "CASH",
-      category: body.category || null,
-      note: body.note || null,
-    },
-  });
+  let entry;
+  try {
+    entry = await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, existing.branchId, () =>
+      tx.ledgerEntry.update({
+          where: { id },
+          data: {
+            direction: body.direction === "OUT" ? "OUT" : "IN",
+            amount,
+            method: body.method === "CARD" ? "CARD" : "CASH",
+            category: body.category || null,
+            note: body.note || null,
+          },
+        })
+      )
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
 
   return NextResponse.json({ entry });
 }

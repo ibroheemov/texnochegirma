@@ -5,7 +5,7 @@ import { Check, Loader2, Smartphone } from "lucide-react";
 import { formatUzDigits, formatUzLocalInput, uzPhoneDigits } from "@/lib/phone";
 import { RfField } from "./RfModal";
 
-/** New design -> Sozlamalar: the administrator's own phone for signing in at /login. */
+/** Sozlamalar: the administrator's own phone for signing in at /login. */
 export function LoginPhoneCard({ initialPhone, storeSlug }: { initialPhone: string | null; storeSlug: string }) {
   const [saved, setSaved] = useState(initialPhone);
   const [phone, setPhone] = useState(initialPhone ? formatUzDigits(uzPhoneDigits(initialPhone)) : "");
@@ -59,7 +59,7 @@ export function LoginPhoneCard({ initialPhone, storeSlug }: { initialPhone: stri
       <div className="rfm-grid-2">
         <RfField label="Telefon raqam" required>
           <span className="control">
-            <span className="yb-prefix" aria-hidden="true">
+            <span className="sz-prefix" aria-hidden="true">
               +998
             </span>
             <input

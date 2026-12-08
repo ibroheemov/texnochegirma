@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { formatSom, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 import { LedgerFormModal } from "./FinanceView";
 
 type Period = "today" | "week" | "month" | "all";
@@ -43,7 +44,7 @@ export function KirimTab() {
     <div className="flex flex-col gap-4">
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className={CHIP_ROW}>
             {(
               [
                 ["today", "Bugun"],
@@ -56,15 +57,15 @@ export function KirimTab() {
                 key={key}
                 onClick={() => setPeriod(key)}
                 className={cn(
-                  "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                  period === key && "border-accent bg-accent-soft text-accent"
+                  CHIP,
+                  period === key && CHIP_ACTIVE
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Button size="sm" className="max-md:h-11 max-md:text-[15px]" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> Kirim qo&apos;shish
           </Button>
         </div>
@@ -76,19 +77,19 @@ export function KirimTab() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
             <Card className="p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-muted">
                 <ShoppingBag size={16} className="text-accent" /> Savdodan tushum
               </div>
-              <p className="mt-2 text-2xl font-bold">{formatSom(data?.salesTotal ?? 0)}</p>
+              <p className="mt-2 break-words text-lg font-bold leading-tight md:text-2xl">{formatSom(data?.salesTotal ?? 0)}</p>
               <p className="mt-1 text-xs text-muted">{data?.salesCount ?? 0} ta sotuv</p>
             </Card>
             <Card className="p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-muted">
                 <PiggyBank size={16} className="text-accent" /> Qo&apos;shimcha kirim
               </div>
-              <p className="mt-2 text-2xl font-bold">{formatSom(data?.manualTotal ?? 0)}</p>
+              <p className="mt-2 break-words text-lg font-bold leading-tight md:text-2xl">{formatSom(data?.manualTotal ?? 0)}</p>
               <p className="mt-1 text-xs text-muted">{data?.manualCount ?? 0} ta kirim</p>
             </Card>
           </div>
@@ -105,7 +106,7 @@ export function KirimTab() {
                       <p className="text-sm font-medium">{e.category || e.note || "Qo'lda kiritilgan"}</p>
                       <p className="text-xs text-muted">{formatDateTime(e.createdAt)}</p>
                     </div>
-                    <span className="text-sm font-semibold text-accent">+{formatSom(e.amount)}</span>
+                    <span className="whitespace-nowrap pl-3 text-sm font-semibold text-accent">+{formatSom(e.amount)}</span>
                   </div>
                 ))}
               </div>

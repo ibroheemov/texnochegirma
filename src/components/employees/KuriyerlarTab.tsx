@@ -49,7 +49,7 @@ export function KuriyerlarTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 md:gap-4">
         <StatCard label="Jami kuriyerlar" value={String(couriers.length)} icon={Truck} />
         <StatCard label="Yetkazilgan" value={String(totalDelivered)} icon={CheckCircle2} />
         <StatCard label="Kutilmoqda" value={String(totalPending)} icon={Clock} />
@@ -57,7 +57,7 @@ export function KuriyerlarTab() {
 
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Kuriyerlar ro&apos;yxati</h3>
-        <Button size="sm" onClick={() => setModalOpen(true)}>
+        <Button size="sm" className="max-md:h-10" onClick={() => setModalOpen(true)}>
           <Plus size={16} /> Kuriyer qo&apos;shish
         </Button>
       </div>

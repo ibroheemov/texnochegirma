@@ -324,3 +324,90 @@
     padding: var(--sp-4);
   }
 }
+
+/* ---------- Phones (< 768px) ---------- */
+@media (max-width: 767.98px) {
+  /* The app bar already says "Qarz daftari": keep only the action. */
+  .refine-ds .qd-head .page-h {
+    display: none;
+  }
+  .refine-ds .qd-head > .btn {
+    width: 100%;
+    height: 48px;
+    justify-content: center;
+    font-size: var(--fs-md);
+  }
+
+  .refine-ds .qd-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3);
+  }
+  .refine-ds .qd-kpi {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-2);
+    padding: 14px;
+  }
+  .refine-ds .qd-kpi .ic-tile {
+    width: 32px;
+    height: 32px;
+  }
+  .refine-ds .qd-kpi .kpi-val {
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+  }
+
+  .refine-ds .qd-bar {
+    gap: var(--sp-3);
+  }
+  .refine-ds .qd-search {
+    width: 100%;
+    height: 48px;
+  }
+  .refine-ds .qd-search input {
+    height: 100%;
+    font-size: 16px;
+  }
+  .refine-ds .qd-bar .grow {
+    display: none;
+  }
+  .refine-ds .qd-bar .seg {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .refine-ds .qd-bar .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .refine-ds .qd-bar .seg button {
+    height: 36px;
+    flex: 1 0 auto;
+    justify-content: center;
+    font-size: var(--fs-sm);
+  }
+
+  .refine-ds .qd-row {
+    gap: var(--sp-3);
+    padding: 14px var(--sp-4);
+  }
+  .refine-ds .qd-row .ic-tile {
+    width: 40px;
+    height: 40px;
+  }
+  .refine-ds .qd-row-title b {
+    font-size: var(--fs-md);
+  }
+  .refine-ds .qd-row-amt b {
+    font-size: var(--fs-md);
+  }
+  .refine-ds .qd-row svg.qd-row-chev {
+    display: none;
+  }
+
+  /* Drawer action rows: full-width touch buttons. */
+  .refine-ds .drawer-b .btn,
+  .refine-ds .drawer-f .btn {
+    min-height: 44px;
+  }
+}

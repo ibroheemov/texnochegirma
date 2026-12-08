@@ -65,6 +65,8 @@ model Store {
   autoPrintReceipt        Boolean  @default(false)
   receiptFooter           String?
   telegramUsername        String?
+  // Who the bot's "Xodim bilan bog'lanish" button writes to. Not telegramUsername, which is printed on receipts.
+  telegramSupportUsername String?
   instagramUsername       String?
   telegramBotUsername     String?
   telegramChannelUsername String?
@@ -571,6 +573,8 @@ model GoodsReceipt {
   paymentMethod PaymentMethod
   paidAmount    Int           @default(0)
   paidUsd       Float         @default(0)
+  // Paid with money that never was in the till: no cash book entry, so Naqd / Karta don't move.
+  outsideTill   Boolean       @default(false)
   createdAt     DateTime      @default(now())
 
   paymentAllocations SupplierPaymentReceipt[]
@@ -594,6 +598,8 @@ model SupplierPayment {
   amount     Int
   method     PaymentMethod @default(CASH)
   paidUsd    Float?
+  // Paid with money that never was in the till: no cash book entry, so Naqd / Karta don't move.
+  outsideTill Boolean      @default(false)
   note       String?
   createdAt  DateTime      @default(now())
 
@@ -834,6 +840,8 @@ model SalaryPayment {
   employee      Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   amount        Int
   kind          SalaryPaymentKind @default(SALARY)
+  // The month the money is for, "YYYY-MM" (see lib/salaryMonth.ts); createdAt is when it was paid.
+  forMonth      String
   method        PaymentMethod     @default(CASH)
   note          String?
   ledgerEntryId String?

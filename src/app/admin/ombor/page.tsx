@@ -5,12 +5,10 @@ import { getInventorySummary } from "@/lib/stats";
 import { getUsdRate, syncUsdPrices } from "@/lib/usdRate";
 import { InventoryTable } from "@/components/inventory/InventoryTable";
 import { InventorySummaryCards } from "@/components/inventory/InventorySummaryCards";
-import { retireForBranches } from "@/lib/oldDesign";
 
 export default async function OmborPage() {
   const session = await getSession();
   if (!session) return null;
-  await retireForBranches(session.storeId, "/admin/yangi-dizayn/ombor");
 
   await syncUsdPrices(session.storeId);
 
@@ -26,15 +24,18 @@ export default async function OmborPage() {
     prisma.store.findUnique({ where: { id: session.storeId } }),
   ]);
   const usdRateInfo = await getUsdRate(session.storeId);
-
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 md:gap-6">
       <InventorySummaryCards
         totalCostValue={summary.totalCostValue}
         totalSaleValue={summary.totalSaleValue}
         usdRateInfo={usdRateInfo}
       />
-      <InventoryTable initialProducts={products} categories={categories} usdRate={usdRateInfo?.rate ?? store?.usdRate} />
+      <InventoryTable
+        initialProducts={products}
+        categories={categories}
+        usdRate={usdRateInfo?.rate ?? store?.usdRate}
+      />
     </div>
   );
 }

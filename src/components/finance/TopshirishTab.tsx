@@ -163,7 +163,7 @@ export function TopshirishTab() {
         </Button>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Jami" value={String(stats.total)} icon={HandCoins} />
         <StatCard label="Kutilmoqda" value={String(stats.pending)} icon={Clock} />
         <StatCard label="Tasdiqlangan" value={String(stats.approved)} icon={CheckCircle2} />

@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { branchWhere, getScope } from "@/lib/scope";
 import { moliyaPeriodStart, startOfDay } from "@/lib/stats";
-import { autoCloseOpenShifts } from "@/lib/attendance";
+import { autoCloseOpenShifts, workDayOver } from "@/lib/attendance";
 import { isoWeekday } from "@/lib/workDays";
-
-const MONTHLY_DIVISOR = 30;
+import { monthlyPay } from "@/lib/monthlyPay";
+import { salaryMonth } from "@/lib/salaryMonth";
 
 function parseTimeToMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
@@ -45,15 +45,28 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const period = searchParams.get("period") ?? "month";
   const employeeId = searchParams.get("employeeId") ?? undefined;
-  const periodStart = startOfDay(moliyaPeriodStart(period) ?? new Date());
   const today = startOfDay(new Date());
+  // "Oy" is the calendar month, so that a monthly salary builds up to the full amount over it.
+  const previous = period === "prev";
+  const periodStart =
+    period === "month" || previous
+      ? new Date(today.getFullYear(), today.getMonth() - (previous ? 1 : 0), 1)
+      : startOfDay(moliyaPeriodStart(period) ?? new Date());
+  // The last day the period covers: today, or the end of last month.
+  const lastDay = previous ? new Date(today.getFullYear(), today.getMonth(), 0) : today;
+  const nextDay = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1);
+  // A month counts the payments made for it, whenever they were made; a day or week, those made during it.
+  const paidWhere =
+    period === "month" || previous
+      ? { forMonth: salaryMonth(previous ? "previous" : "current") }
+      : { createdAt: { gte: periodStart } };
 
   const employees = await prisma.employee.findMany({
     where: { storeId: session.storeId, ...branchWhere(scope), ...(employeeId ? { id: employeeId } : {}) },
     orderBy: { name: "asc" },
     include: {
       attendance: {
-        where: { date: { gte: periodStart, lte: today }, status: { in: ["PRESENT", "LATE"] } },
+        where: { date: { gte: periodStart, lt: nextDay }, status: { in: ["PRESENT", "LATE"] } },
       },
     },
   });
@@ -65,10 +78,20 @@ export async function GET(req: NextRequest) {
     where: {
       storeId: session.storeId,
       employeeId: { in: employees.map((e) => e.id) },
-      createdAt: { gte: periodStart },
+      ...paidWhere,
     },
     _sum: { amount: true },
   });
+  // Employees the admin has already marked absent today: for them today counts at once.
+  const markedAbsentToday = new Set(
+    (
+      await prisma.attendance.findMany({
+        where: { employeeId: { in: employees.map((e) => e.id) }, date: { gte: today }, status: "ABSENT" },
+        select: { employeeId: true },
+      })
+    ).map((a) => a.employeeId)
+  );
+
   const paidMap = new Map<string, number>();
   const bonusMap = new Map<string, number>();
   for (const a of paidAgg) {
@@ -83,7 +106,7 @@ export async function GET(req: NextRequest) {
       storeId: session.storeId,
       soldById: { in: employees.map((e) => e.id) },
       canceled: false,
-      createdAt: { gte: periodStart },
+      createdAt: { gte: periodStart, lt: nextDay },
     },
     _count: { _all: true },
     _sum: { total: true, profit: true },
@@ -92,7 +115,7 @@ export async function GET(req: NextRequest) {
 
   const rows = employees.map((e) => {
     const rangeStart = startOfDay(e.createdAt) > periodStart ? startOfDay(e.createdAt) : periodStart;
-    const elapsedDays = Math.max(0, Math.round((today.getTime() - rangeStart.getTime()) / 86400000) + 1);
+    const elapsedDays = Math.max(0, Math.round((lastDay.getTime() - rangeStart.getTime()) / 86400000) + 1);
     const presentDays = Math.min(e.attendance.length, elapsedDays);
     // An absence is a missed WORKING day: days off (per the employee's workDays) are never counted against them,
     // and attendance on a day off does not cover a missed working day.
@@ -103,7 +126,19 @@ export async function GET(req: NextRequest) {
       if (e.workDays.includes(isoWeekday(day))) workDaysElapsed += 1;
     }
     const presentOnWorkDays = e.attendance.filter((att) => e.workDays.includes(isoWeekday(att.date))).length;
-    const absentDays = Math.max(0, workDaysElapsed - presentOnWorkDays);
+    // Not having arrived yet is no absence while today's work day is still running.
+    const todayPending =
+      !previous &&
+      elapsedDays > 0 &&
+      e.workDays.includes(isoWeekday(today)) &&
+      !e.attendance.some((att) => att.date >= today) &&
+      !markedAbsentToday.has(e.id) &&
+      !workDayOver(today, e.workStartTime, e.workEndTime);
+    const absentDays = Math.max(0, workDaysElapsed - presentOnWorkDays - (todayPending ? 1 : 0));
+    // Today isn't earned until the leaving time is in (marked, or filled in at the scheduled end): until then it is
+    // neither a worked day nor an absence. Hourly pay already works this way.
+    const inProgress = e.attendance.some((att) => att.date >= today && att.checkIn && !att.checkOut);
+    const workedDays = Math.max(0, presentDays - (inProgress ? 1 : 0));
 
     let pay: number;
     let deduction = 0;
@@ -121,8 +156,19 @@ export async function GET(req: NextRequest) {
         return sum + Math.max(0, hours);
       }, 0);
       pay = Math.round(e.salary * totalHours);
+    } else if (e.salaryType === "MONTHLY") {
+      const byDate = new Map(e.attendance.map((att) => [startOfDay(att.date).getTime(), att]));
+      ({ pay, deduction, partialDeduction, partialDays } = monthlyPay(e.salary, e.workDays, rangeStart, elapsedDays, (date) => {
+        const att = byDate.get(date.getTime());
+        const isToday = date.getTime() === today.getTime();
+        if (!att) return isToday && todayPending ? "pending" : "absent";
+        if (isToday && inProgress) return "pending";
+        return {
+          worked: e.deductLateEarly ? shiftFraction(att.checkIn, att.checkOut, e.workStartTime, e.workEndTime) : 1,
+        };
+      }));
     } else {
-      const dailyRate = e.salaryType === "DAILY" ? e.salary : Math.round(e.salary / MONTHLY_DIVISOR);
+      const dailyRate = e.salary;
       deduction = absentDays * dailyRate;
       for (const att of e.attendance) {
         // Only employees with the late/early switch on are docked (it also needs a configured schedule).
@@ -134,7 +180,7 @@ export async function GET(req: NextRequest) {
           partialDeduction += Math.round(dailyRate * (1 - fraction));
         }
       }
-      pay = dailyRate * presentDays - partialDeduction;
+      pay = dailyRate * workedDays - partialDeduction;
     }
 
     const paid = paidMap.get(e.id) ?? 0;
@@ -143,7 +189,8 @@ export async function GET(req: NextRequest) {
       name: e.name,
       salaryType: e.salaryType,
       salary: e.salary,
-      presentDays,
+      presentDays: workedDays,
+      inProgress,
       absentDays,
       deduction,
       partialDays,
@@ -168,5 +215,6 @@ export async function GET(req: NextRequest) {
     totalBonus: rows.reduce((sum, r) => sum + r.bonus, 0),
   };
 
-  return NextResponse.json({ rows, totals });
+  const months = { current: salaryMonth("current"), previous: salaryMonth("previous") };
+  return NextResponse.json({ rows, totals, months });
 }

@@ -3,7 +3,6 @@ import type { Prisma, Shift } from "@prisma/client";
 import { prisma } from "./prisma";
 import type { SessionPayload } from "./auth";
 import { expectedDrawer, serializable, wholeSom } from "./cashHandover";
-import { resolveFeatures } from "./features";
 
 // Cashier shifts. A shift is opened by counting the drawer and closed by counting it again. One open shift per
 // branch. A count that differs from the expected cash creates a pending SHIFT record for an admin to approve.
@@ -11,8 +10,10 @@ import { resolveFeatures } from "./features";
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
 
 export async function shiftRequired(storeId: string) {
-  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { features: true } });
-  return resolveFeatures(store?.features).requireShift;
+  // There is no screen for opening a shift any more, so requiring one would block selling for good, whatever the
+  // store had switched on.
+  void storeId;
+  return false;
 }
 
 export function findOpenShift(db: Prisma.TransactionClient, storeId: string, branchId: string) {

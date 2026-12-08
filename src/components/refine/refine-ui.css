@@ -624,3 +624,77 @@ a.btn:focus-visible:where(.refine-ds *) {box-shadow: var(--ring);}
 .refine-ds .bar-h {display: flex; flex-direction: column; gap: var(--sp-3);}
 .refine-ds .bar-h .row {display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 64px; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm);}
 .refine-ds .bar-h .row .num {text-align: right; color: var(--text-strong); font-size: var(--fs-sm); font-weight: var(--fw-medium);}
+
+/* ---------- Phones (< 768px): dialogs become bottom sheets, drawers become full-screen pages ---------- */
+@media (max-width: 767.98px) {
+  .refine-ds .rfm-overlay,
+  .refine-ds .qd-overlay-modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .refine-ds .rfm-overlay > .modal,
+  .refine-ds .qd-overlay > .modal {
+    display: flex;
+    flex-direction: column;
+    max-width: 100% !important;
+    max-height: 92dvh;
+    border-width: 1px 0 0;
+    border-radius: 22px 22px 0 0;
+    animation: sheet-up 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  .refine-ds .rfm-overlay > .modal::before,
+  .refine-ds .qd-overlay > .modal::before {
+    content: "";
+    align-self: center;
+    flex: none;
+    width: 40px;
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .refine-ds .rfm-overlay > .modal .modal-h,
+  .refine-ds .qd-overlay > .modal .modal-h {
+    padding-top: var(--sp-3);
+  }
+  .refine-ds .rfm-overlay > .modal .modal-b,
+  .refine-ds .qd-overlay > .modal .modal-b {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .refine-ds .rfm-overlay > .modal .modal-b:last-child,
+  .refine-ds .qd-overlay > .modal .modal-b:last-child {
+    padding-bottom: calc(var(--sp-5) + var(--safe-bottom));
+  }
+  .refine-ds .rfm-overlay > .modal .modal-f,
+  .refine-ds .qd-overlay > .modal .modal-f {
+    border-radius: 0;
+    padding-bottom: calc(var(--sp-4) + var(--safe-bottom));
+  }
+  .refine-ds .modal-f .btn {
+    min-height: 44px;
+    flex: 1;
+  }
+
+  /* Above the phone bottom bar (z-40); still below the camera / scanner overlays (z-50). */
+  /* Doubled class: qarz-daftari.css / rf-modal.css load later with the same specificity. */
+  .refine-ds .qd-overlay.qd-overlay,
+  .refine-ds .rfm-drawer-overlay.rfm-drawer-overlay {
+    z-index: 45;
+  }
+  .refine-ds .qd-overlay > .drawer,
+  .refine-ds .rfm-drawer-overlay > .drawer {
+    width: 100% !important;
+    padding-top: var(--safe-top);
+    border-left: 0;
+  }
+  .refine-ds .drawer .drawer-f {
+    padding-bottom: calc(var(--sp-4) + var(--safe-bottom));
+  }
+  .refine-ds .x-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

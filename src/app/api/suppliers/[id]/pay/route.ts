@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { getScope } from "@/lib/scope";
 import { SUPPLIER_PAYMENT_CATEGORY } from "@/lib/stats";
@@ -18,6 +19,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
   const body = await req.json();
   const method = body.method === "CARD" ? "CARD" : "CASH";
   const payCurrency = body.currency === "usd" ? "usd" : "som";
+  // Money that never was in the till pays the debt without a cash book entry.
+  const outsideTill = body.outsideTill === true;
   let amount = Math.max(0, Number(body.amount) || 0);
   if (amount <= 0) return NextResponse.json({ error: "Summani kiriting" }, { status: 400 });
 
@@ -42,52 +45,62 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
     if (amount > totalDebtUsd) amount = totalDebtUsd;
     if (amount <= 0) return NextResponse.json({ error: "Dollar qarzi mavjud emas" }, { status: 400 });
 
-    const somEquivalent = await prisma.$transaction(async (tx) => {
-      let remainingUsd = amount;
-      let somTotal = 0;
-      const allocations: { receiptId: string; amount: number }[] = [];
-      for (const r of payable) {
-        if (remainingUsd <= 0) break;
-        const dueUsd = (r.costUsd ?? 0) - r.paidUsd;
-        const payUsd = Math.min(dueUsd, remainingUsd);
-        const rate = r.usdRate ?? 0;
-        const paySom = Math.round(payUsd * rate);
-        await tx.goodsReceipt.update({
-          where: { id: r.id },
-          data: { paidUsd: { increment: payUsd }, paidAmount: { increment: paySom } },
-        });
-        allocations.push({ receiptId: r.id, amount: paySom });
-        somTotal += paySom;
-        remainingUsd -= payUsd;
-      }
+    let somEquivalent;
+    try {
+      somEquivalent = await prisma.$transaction((tx) =>
+        guardTill(tx, session.storeId, branchId, async () => {
+          let remainingUsd = amount;
+          let somTotal = 0;
+          const allocations: { receiptId: string; amount: number }[] = [];
+          for (const r of payable) {
+            if (remainingUsd <= 0) break;
+            const dueUsd = (r.costUsd ?? 0) - r.paidUsd;
+            const payUsd = Math.min(dueUsd, remainingUsd);
+            const rate = r.usdRate ?? 0;
+            const paySom = Math.round(payUsd * rate);
+            await tx.goodsReceipt.update({
+              where: { id: r.id },
+              data: { paidUsd: { increment: payUsd }, paidAmount: { increment: paySom } },
+            });
+            allocations.push({ receiptId: r.id, amount: paySom });
+            somTotal += paySom;
+            remainingUsd -= payUsd;
+          }
 
-      const note = `Ta'minotchiga to'lov: ${supplier.name} ($${amount.toFixed(2)})`;
-      await tx.ledgerEntry.create({
-        data: {
-          storeId: session.storeId,
-          branchId,
-          direction: "OUT",
-          amount: somTotal,
-          method,
-          category: SUPPLIER_PAYMENT_CATEGORY,
-          note,
-        },
-      });
-      await tx.supplierPayment.create({
-        data: {
-          storeId: session.storeId,
-          branchId,
-          supplierId: id,
-          amount: somTotal,
-          method,
-          paidUsd: amount,
-          note,
-          receipts: { create: allocations },
-        },
-      });
+          const note = `Ta'minotchiga to'lov: ${supplier.name} ($${amount.toFixed(2)})`;
+          if (!outsideTill) {
+            await tx.ledgerEntry.create({
+              data: {
+                storeId: session.storeId,
+                branchId,
+                direction: "OUT",
+                amount: somTotal,
+                method,
+                category: SUPPLIER_PAYMENT_CATEGORY,
+                note,
+              },
+            });
+          }
+          await tx.supplierPayment.create({
+            data: {
+              storeId: session.storeId,
+              branchId,
+              supplierId: id,
+              amount: somTotal,
+              method,
+              outsideTill,
+              paidUsd: amount,
+              note,
+              receipts: { create: allocations },
+            },
+          });
 
-      return somTotal;
-    });
+          return somTotal;
+        })
+      );
+    } catch (error) {
+      return tillShortResponse(error);
+    }
 
     return NextResponse.json({ ok: true, somEquivalent });
   }
@@ -104,41 +117,50 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/suppliers/[
       ? `Ta'minotchiga to'lov: ${supplier.name} ($${paidUsdAmount.toFixed(2)} x ${paidUsdRate})`
       : `Ta'minotchiga to'lov: ${supplier.name}`;
 
-  await prisma.$transaction(async (tx) => {
-    let remaining = amount;
-    const allocations: { receiptId: string; amount: number }[] = [];
-    for (const r of payable) {
-      if (remaining <= 0) break;
-      const due = r.totalCost - r.paidAmount;
-      const pay = Math.min(due, remaining);
-      await tx.goodsReceipt.update({ where: { id: r.id }, data: { paidAmount: { increment: pay } } });
-      allocations.push({ receiptId: r.id, amount: pay });
-      remaining -= pay;
-    }
+  try {
+    await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, branchId, async () => {
+        let remaining = amount;
+        const allocations: { receiptId: string; amount: number }[] = [];
+        for (const r of payable) {
+          if (remaining <= 0) break;
+          const due = r.totalCost - r.paidAmount;
+          const pay = Math.min(due, remaining);
+          await tx.goodsReceipt.update({ where: { id: r.id }, data: { paidAmount: { increment: pay } } });
+          allocations.push({ receiptId: r.id, amount: pay });
+          remaining -= pay;
+        }
 
-    await tx.ledgerEntry.create({
-      data: {
-        storeId: session.storeId,
-        branchId,
-        direction: "OUT",
-        amount,
-        method,
-        category: SUPPLIER_PAYMENT_CATEGORY,
-        note,
-      },
-    });
-    await tx.supplierPayment.create({
-      data: {
-        storeId: session.storeId,
-        branchId,
-        supplierId: id,
-        amount,
-        method,
-        note,
-        receipts: { create: allocations },
-      },
-    });
-  });
+        if (!outsideTill) {
+          await tx.ledgerEntry.create({
+            data: {
+              storeId: session.storeId,
+              branchId,
+              direction: "OUT",
+              amount,
+              method,
+              category: SUPPLIER_PAYMENT_CATEGORY,
+              note,
+            },
+          });
+        }
+        await tx.supplierPayment.create({
+          data: {
+            storeId: session.storeId,
+            branchId,
+            supplierId: id,
+            amount,
+            method,
+            outsideTill,
+            note,
+            receipts: { create: allocations },
+          },
+        });
+      })
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
 
   return NextResponse.json({ ok: true });
 }

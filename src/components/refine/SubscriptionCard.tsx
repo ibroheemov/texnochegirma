@@ -24,7 +24,7 @@ const STATE_TEXT = {
   readOnly: "Faqat ko‘rish rejimi",
 } as const;
 
-/** New design -> Sozlamalar: the store's subscription, its price and open invoices. */
+/** Sozlamalar: the store's subscription, its price and open invoices. */
 export function SubscriptionCard({ view }: { view: SubscriptionView }) {
   return (
     <div className="card sz-card">

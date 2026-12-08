@@ -64,7 +64,14 @@ export function CustomerFormModal({
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Masalan: Farxod aka" />
         </Field>
         <Field label="Telefon raqami">
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" />
+          <Input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+998 90 123 45 67"
+          />
         </Field>
         <Field label="MFY (Manzil)">
           <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Masalan: Chilonzor MFY" />
@@ -73,7 +80,7 @@ export function CustomerFormModal({
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Qo'shimcha izoh" />
         </Field>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <Button onClick={save} disabled={saving} className="mt-2">
+        <Button onClick={save} disabled={saving} className="mt-2 max-md:h-12">
           {saving && <Loader2 size={16} className="animate-spin" />}
           Saqlash
         </Button>

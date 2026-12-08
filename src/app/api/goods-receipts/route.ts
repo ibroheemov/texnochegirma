@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardTill, tillShortResponse } from "@/lib/tillGuard";
 import { prisma } from "@/lib/prisma";
 import { SUPPLIER_PAYMENT_CATEGORY } from "@/lib/stats";
 import { changeStock } from "@/lib/stock";
@@ -36,6 +37,8 @@ export async function POST(req: NextRequest) {
   const qty = Math.max(1, Number(body.qty) || 0);
   const totalCost = Math.max(0, Number(body.totalCost) || 0);
   const paymentMethod = ["CASH", "CARD", "CREDIT"].includes(body.paymentMethod) ? body.paymentMethod : "CASH";
+  // A credit purchase moves no money yet; where it comes from is chosen when it is paid.
+  const outsideTill = paymentMethod !== "CREDIT" && body.outsideTill === true;
   const currency = body.currency === "usd" ? "usd" : "som";
   const costUsd = currency === "usd" && Number(body.costUsd) > 0 ? Number(body.costUsd) : null;
   const usdRate = currency === "usd" && Number(body.usdRate) > 0 ? Math.round(Number(body.usdRate)) : null;
@@ -53,44 +56,52 @@ export async function POST(req: NextRequest) {
     if (!product) return NextResponse.json({ error: "Mahsulot topilmadi" }, { status: 404 });
   }
 
-  const receipt = await prisma.$transaction(async (tx) => {
-    const created = await tx.goodsReceipt.create({
-      data: {
-        storeId: session.storeId,
-        branchId,
-        supplierId,
-        productId: productId || null,
-        productName,
-        qty,
-        totalCost,
-        currency,
-        costUsd,
-        usdRate,
-        paymentMethod,
-        paidAmount: paymentMethod === "CREDIT" ? 0 : totalCost,
-      },
-    });
+  let receipt;
+  try {
+    receipt = await prisma.$transaction((tx) =>
+      guardTill(tx, session.storeId, branchId, async () => {
+        const created = await tx.goodsReceipt.create({
+          data: {
+            storeId: session.storeId,
+            branchId,
+            supplierId,
+            productId: productId || null,
+            productName,
+            qty,
+            totalCost,
+            currency,
+            costUsd,
+            usdRate,
+            paymentMethod,
+            outsideTill,
+            paidAmount: paymentMethod === "CREDIT" ? 0 : totalCost,
+          },
+        });
 
-    if (productId) {
-      await changeStock(tx, { productId, branchId, delta: qty });
-    }
+        if (productId) {
+          await changeStock(tx, { productId, branchId, delta: qty });
+        }
 
-    if (paymentMethod !== "CREDIT") {
-      await tx.ledgerEntry.create({
-        data: {
-          storeId: session.storeId,
-          branchId,
-          direction: "OUT",
-          amount: totalCost,
-          method: paymentMethod,
-          category: SUPPLIER_PAYMENT_CATEGORY,
-          note: `Tovar kirimi: ${productName} · ${supplier.name}`,
-        },
-      });
-    }
+        if (paymentMethod !== "CREDIT" && !outsideTill) {
+          await tx.ledgerEntry.create({
+            data: {
+              storeId: session.storeId,
+              branchId,
+              direction: "OUT",
+              amount: totalCost,
+              method: paymentMethod,
+              category: SUPPLIER_PAYMENT_CATEGORY,
+              note: `Tovar kirimi: ${productName} · ${supplier.name}`,
+            },
+          });
+        }
 
-    return created;
-  });
+        return created;
+      })
+    );
+  } catch (error) {
+    return tillShortResponse(error);
+  }
 
   return NextResponse.json({ receipt }, { status: 201 });
 }

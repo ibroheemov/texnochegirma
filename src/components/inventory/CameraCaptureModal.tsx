@@ -1,5 +1,6 @@
 "use client";
 
+import { Portal } from "@/components/ui/Portal";
 import { useEffect, useRef, useState } from "react";
 import { X, CameraOff, Camera } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -81,6 +82,7 @@ function CameraPanel({
   }
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-sm rounded-[var(--radius-card)] border border-border bg-surface shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -108,5 +110,6 @@ function CameraPanel({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

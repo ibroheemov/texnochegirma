@@ -74,7 +74,7 @@ export function CustomerPurchasesModal({
               </div>
             </div>
 
-            <div className="flex max-h-96 flex-col gap-2 overflow-y-auto">
+            <div className="flex flex-col gap-2 md:max-h-96 md:overflow-y-auto">
               {data.sales.length === 0 ? (
                 <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted">
                   <ShoppingBag size={20} className="text-muted" />

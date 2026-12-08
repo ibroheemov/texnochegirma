@@ -1,12 +1,10 @@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CategoryList, type CategoryRow } from "@/components/categories/CategoryList";
-import { retireForBranches } from "@/lib/oldDesign";
 
 export default async function KategoriyalarPage() {
   const session = await getSession();
   if (!session) return null;
-  await retireForBranches(session.storeId, "/admin/yangi-dizayn/kategoriyalar");
 
   const categories = await prisma.category.findMany({
     where: { storeId: session.storeId },

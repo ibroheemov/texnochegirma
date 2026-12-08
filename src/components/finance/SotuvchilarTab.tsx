@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Receipt, Wallet, Package, Eye } from "lucide-react";
+import { Loader2, Receipt, Wallet, Package, Eye, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { formatSom } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE, CHIP_ROW } from "@/components/ui/chips";
 import { SellerSoldItemsModal } from "./SellerSoldItemsModal";
 
 type Period = "today" | "week" | "month" | "all";
@@ -35,7 +36,7 @@ export function SotuvchilarTab() {
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-4">
-        <div className="flex flex-wrap gap-2">
+        <div className={CHIP_ROW}>
           {(
             [
               ["today", "Bugun"],
@@ -48,8 +49,8 @@ export function SotuvchilarTab() {
               key={key}
               onClick={() => setPeriod(key)}
               className={cn(
-                "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                period === key && "border-accent bg-accent-soft text-accent"
+                CHIP,
+                period === key && CHIP_ACTIVE
               )}
             >
               {label}
@@ -58,24 +59,24 @@ export function SotuvchilarTab() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <Receipt size={14} className="text-accent" /> Cheklar soni
           </div>
-          <p className="mt-1 text-xl font-bold">{totals.receipts}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{totals.receipts}</p>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <Wallet size={14} className="text-accent" /> Jami sotuv
           </div>
-          <p className="mt-1 text-xl font-bold">{formatSom(totals.revenue)}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{formatSom(totals.revenue)}</p>
         </Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-muted">
+        <Card className="p-4 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:py-3">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-muted">
             <Package size={14} className="text-accent" /> Sotilgan mahsulotlar
           </div>
-          <p className="mt-1 text-xl font-bold">{totals.itemsQty}</p>
+          <p className="mt-1 text-xl font-bold max-sm:mt-0 max-sm:text-base">{totals.itemsQty}</p>
         </Card>
       </div>
 
@@ -87,7 +88,29 @@ export function SotuvchilarTab() {
               <Loader2 className="animate-spin text-accent" size={24} />
             </div>
           ) : (
-            <table className="w-full min-w-[520px] border-collapse text-sm">
+            <>
+            <ul className="flex flex-col divide-y divide-border/60 md:hidden">
+              {rows.map((r) => (
+                <li key={r.id ?? "unassigned"}>
+                  <button
+                    type="button"
+                    onClick={() => setDetailFor(r)}
+                    className="tap flex w-full items-center gap-3 py-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium">{r.name}</span>
+                      <span className="block text-xs text-muted">
+                        {r.receipts} chek · {r.itemsQty} dona
+                      </span>
+                    </span>
+                    <span className="whitespace-nowrap text-sm font-semibold">{formatSom(r.revenue)}</span>
+                    <ChevronRight size={18} className="shrink-0 text-muted" />
+                  </button>
+                </li>
+              ))}
+              {rows.length === 0 && <li className="py-8 text-center text-sm text-muted">Ma&apos;lumot yo&apos;q</li>}
+            </ul>
+            <table className="hidden w-full min-w-[520px] border-collapse text-sm md:table">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase text-muted">
                   <th className="py-2 pr-3 font-medium">Sotuvchi</th>
@@ -125,6 +148,7 @@ export function SotuvchilarTab() {
                 )}
               </tbody>
             </table>
+            </>
           )}
         </div>
       </Card>

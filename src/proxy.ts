@@ -6,7 +6,7 @@ import { billingStatusOf } from "@/lib/billing";
 const secret = new TextEncoder().encode(process.env.SESSION_SECRET ?? "dev-secret-change-me");
 
 /**
- * Employee accounts (role EMPLOYEE) may only: open the Kassa pages, sell
+ * Employee accounts (role EMPLOYEE) may only: open Kassa, sell
  * (products/customers lookups, sale drafts, POST /api/sales), open and close their shift, and mark their OWN
  * attendance.
  * Everything else under /admin and /api is admin/cashier-only.
@@ -72,8 +72,8 @@ export async function proxy(req: NextRequest) {
     if (employeeMayCall(req.method, pathname, employeeId)) return NextResponse.next();
     return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 });
   }
-  // Pages: only the two Kassa pages (Old design /admin, New design /admin/yangi-dizayn).
-  if (pathname !== "/admin" && pathname !== "/admin/yangi-dizayn") return NextResponse.redirect(new URL("/admin", req.url));
+  // Pages: only Kassa.
+  if (pathname !== "/admin") return NextResponse.redirect(new URL("/admin", req.url));
   return NextResponse.next();
 }
 

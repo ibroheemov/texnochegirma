@@ -177,7 +177,7 @@ async function apiChecks({ prisma, store, a, b, product, tag, check }: Ctx) {
     const debt = await prisma.debtEntry.create({
       data: { storeId: store.id, branchId: branch.id, debtorName: `${m} debtor`, item: "item", totalAmount: amount, dueDate: today },
     });
-    await prisma.salaryPayment.create({ data: { storeId: store.id, branchId: branch.id, employeeId: employee.id, amount: 1, note: `${m} salary` } });
+    await prisma.salaryPayment.create({ data: { storeId: store.id, branchId: branch.id, employeeId: employee.id, amount: 1, forMonth: new Date().toISOString().slice(0, 7), note: `${m} salary` } });
     const order = await prisma.onlineOrder.create({
       data: { storeId: store.id, branchId: branch.id, customerName: `${m} buyer`, customerPhone: "+998900000000", items: [], total: amount },
     });
@@ -225,7 +225,6 @@ async function apiChecks({ prisma, store, a, b, product, tag, check }: Ctx) {
     "/api/payroll?period=all",
     "/api/couriers",
     "/api/orders?period=all",
-    "/admin/yangi-dizayn/qarz-daftari",
   ];
   for (const path of reads) {
     await check(`${path}: each branch sees only its own`, async () => {

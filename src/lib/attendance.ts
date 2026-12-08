@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { startOfDay } from "./stats";
 
-function endOfShift(date: Date, workEndTime: string): Date | null {
+export function endOfShift(date: Date, workEndTime: string): Date | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(workEndTime);
   if (!m) return null;
   const d = new Date(date);
@@ -33,6 +33,18 @@ export async function autoCloseOpenShifts(storeId: string) {
       await prisma.attendance.update({ where: { id: a.id }, data: { checkOut: end } });
     }
   }
+}
+
+/**
+ * Whether the work day starting on `today` is already over. Without a set end time, or for a night shift that ends
+ * the next morning, it isn't over until the date changes.
+ */
+export function workDayOver(today: Date, startTime: string | null, endTime: string | null, now = new Date()) {
+  const end = endTime ? endOfShift(today, endTime) : null;
+  if (!end) return false;
+  const start = startTime ? endOfShift(today, startTime) : null;
+  if (start && start >= end) return false;
+  return end <= now;
 }
 
 /** Past days with a check-in but no check-out that couldn't be auto-closed. */

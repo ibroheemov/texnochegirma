@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { formatSom, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CHIP, CHIP_ACTIVE } from "@/components/ui/chips";
 import { yandexMapsUrl, googleMapsUrl } from "@/lib/mapLinks";
 
 type OrderStatus = "PENDING" | "CONFIRMED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELED" | "FAILED";
@@ -72,18 +73,22 @@ export function XodimlarYetkazishTab({ couriers }: { couriers: { id: string; nam
 
   async function assignCourier(orderId: string, newCourierId: string) {
     setActingId(orderId);
-    await fetch(`/api/orders/${orderId}`, {
+    const res = await fetch(`/api/orders/${orderId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ courierId: newCourierId || null }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      window.alert(data.error ?? "Xatolik yuz berdi");
+    }
     setActingId(null);
     load();
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Jami" value={String(stats.total)} icon={Package} />
         <StatCard label="Kutilmoqda" value={String(stats.awaitingDelivery)} icon={Clock} />
         <StatCard label="Yetkazildi" value={String(stats.delivered)} icon={CheckCircle2} />
@@ -104,8 +109,8 @@ export function XodimlarYetkazishTab({ couriers }: { couriers: { id: string; nam
               key={key}
               onClick={() => setPeriod(key)}
               className={cn(
-                "rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted",
-                period === key && "border-accent bg-accent-soft text-accent"
+                CHIP,
+                period === key && CHIP_ACTIVE
               )}
             >
               {label}
@@ -114,7 +119,7 @@ export function XodimlarYetkazishTab({ couriers }: { couriers: { id: string; nam
           <select
             value={courierId}
             onChange={(e) => setCourierId(e.target.value)}
-            className="ml-auto h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent"
+            className="ml-auto h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent max-md:ml-0 max-md:h-11 max-md:w-full max-md:text-sm"
           >
             <option value="all">Barcha kuriyerlar</option>
             {couriers.map((c) => (
@@ -138,7 +143,7 @@ export function XodimlarYetkazishTab({ couriers }: { couriers: { id: string; nam
                 <div key={o.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{o.customerName}</p>
-                    <p className="flex items-center gap-1 text-xs text-muted">
+                    <p className="flex flex-wrap items-center gap-1 text-xs text-muted">
                       <Phone size={11} /> {o.customerPhone}
                       {o.extraPhone && <> · {o.extraPhone} (qo&apos;shimcha)</>}
                       {o.customerAddress && (
@@ -170,14 +175,15 @@ export function XodimlarYetkazishTab({ couriers }: { couriers: { id: string; nam
                     )}
                     <p className="text-xs text-muted">{formatDateTime(o.createdAt)}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold">{formatSom(o.total)}</span>
                     <Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge>
                     <select
                       value={o.courierId ?? ""}
                       disabled={actingId === o.id}
                       onChange={(e) => assignCourier(o.id, e.target.value)}
-                      className="h-8 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent"
+                      aria-label="Kuriyer"
+                      className="h-8 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-accent max-md:h-11 max-md:w-full max-md:text-sm"
                     >
                       <option value="">Kuriyer tayinlanmagan</option>
                       {couriers.map((c) => (

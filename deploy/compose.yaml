@@ -1,0 +1,38 @@
+# Texno Chegirma (Old design) on the Hetzner server: /opt/apps/texnochegirma.
+# The app listens on 127.0.0.1:3100 behind nginx (deploy/nginx.conf); Postgres is only reachable inside this project.
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: texnochegirma-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: texnochegirma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: texnochegirma
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U texnochegirma"]
+      interval: 5s
+      retries: 20
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: texnochegirma:latest
+    container_name: texnochegirma
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://texnochegirma:${POSTGRES_PASSWORD}@db:5432/texnochegirma
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+
+volumes:
+  pgdata:

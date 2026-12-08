@@ -39,6 +39,7 @@ type StoreData = {
   autoPrintReceipt: boolean;
   receiptFooter: string | null;
   telegramUsername: string | null;
+  telegramSupportUsername: string | null;
   instagramUsername: string | null;
   telegramBotUsername: string | null;
   telegramChannelUsername: string | null;
@@ -150,7 +151,7 @@ export function StoreInfoForm({ store }: { store: StoreData }) {
               type="button"
               onClick={detectLocation}
               disabled={locating}
-              className="flex items-center gap-1.5 text-xs font-medium text-accent disabled:opacity-60"
+              className="flex items-center gap-1.5 text-xs font-medium text-accent disabled:opacity-60 max-md:-my-2 max-md:min-h-10"
             >
               {locating ? <Loader2 size={13} className="animate-spin" /> : <MapPin size={13} />}
               {locating ? "Aniqlanmoqda..." : "Joriy joylashuvni olish"}
@@ -494,7 +495,7 @@ export function UsdRateCard({ store }: { store: StoreData }) {
     <Card className="p-5">
       <h2 className="text-sm font-semibold">Dollar kursi</h2>
       <p className="text-xs text-muted">Tovar beruvchidan dollar bilan olinganda ishlatiladigan standart kurs</p>
-      <div className="mt-3 flex items-end gap-2 sm:max-w-xs">
+      <div className="mt-3 flex items-end gap-2 sm:max-w-xs [&>div:first-child]:min-w-0 [&>div:first-child]:flex-1 [&_input]:w-full">
         <Field label="1 dollar = ? so'm">
           <Input type="number" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="12500" />
         </Field>
@@ -750,6 +751,7 @@ export function TelegramBotCard({ store }: { store: StoreData }) {
   const router = useRouter();
   const [token, setToken] = useState(store.telegramBotToken ?? "");
   const [chatId, setChatId] = useState(store.telegramChatId ?? "");
+  const [supportUsername, setSupportUsername] = useState(store.telegramSupportUsername ?? "");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [registering, setRegistering] = useState(false);
@@ -758,7 +760,11 @@ export function TelegramBotCard({ store }: { store: StoreData }) {
 
   async function save() {
     setSaving(true);
-    await patchStore({ telegramBotToken: token, telegramChatId: chatId }).catch(() => {});
+    await patchStore({
+      telegramBotToken: token,
+      telegramChatId: chatId,
+      telegramSupportUsername: supportUsername.trim(),
+    }).catch(() => {});
     setSaving(false);
     setDone(true);
     router.refresh();
@@ -791,6 +797,10 @@ export function TelegramBotCard({ store }: { store: StoreData }) {
         </Field>
         <Field label="Chat ID (buyurtma xabarlari uchun, ixtiyoriy)">
           <Input value={chatId} onChange={(e) => setChatId(e.target.value)} placeholder="Guruh yoki kanal ID raqami" />
+        </Field>
+        <Field label="Xodim username (botdagi &quot;Xodim bilan bog'lanish&quot;)">
+          <Input value={supportUsername} onChange={(e) => setSupportUsername(e.target.value)} placeholder="@xodim" />
+          <p className="mt-1 text-xs text-muted">Bo&apos;sh qolsa, bot do&apos;kon telefon raqamini yuboradi.</p>
         </Field>
         <SavedTick show={done} />
         <Button onClick={save} disabled={saving} className="self-start">
